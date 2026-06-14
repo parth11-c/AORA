@@ -1,0 +1,6 @@
+{
+  "name": "AORA Luxury",
+  "description": "An ultra-elegant, minimal luxury fashion portal with a cinematic video hero background, serif typography, integrated shopping cart, and a custom digital styling atelier.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
