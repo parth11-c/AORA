@@ -68,10 +68,10 @@ export function ProductDetailModal({
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.93, y: 15, opacity: 0 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-[#FAF9F6] text-black w-full max-w-4xl rounded-xl overflow-hidden shadow-2xl flex flex-col md:grid md:grid-cols-12 pointer-events-auto max-h-[90vh] md:max-h-[85vh]"
+              className="bg-white text-black w-full max-w-4xl rounded-none overflow-hidden shadow-2xl flex flex-col md:grid md:grid-cols-12 pointer-events-auto max-h-[90vh] md:max-h-[85vh] border border-neutral-200/50"
             >
               {/* Product Gallery (Left) */}
-              <div className="md:col-span-6 bg-neutral-100 relative h-64 md:h-full min-h-[250px] overflow-hidden border-b md:border-b-0 md:border-r border-neutral-200">
+              <div className="md:col-span-6 bg-neutral-50 relative h-64 md:h-full min-h-[250px] overflow-hidden border-b md:border-b-0 md:border-r border-neutral-200/50">
                 <img 
                   src={product.image} 
                   alt={product.name} 
@@ -80,7 +80,7 @@ export function ProductDetailModal({
                 />
                 
                 {/* Visual Category Badge */}
-                <div className="absolute top-4 left-4 bg-black text-white px-3 py-1 text-[9px] font-mono tracking-widest uppercase rounded">
+                <div className="absolute top-4 left-4 bg-black text-white px-3 py-1 text-[9px] font-mono tracking-widest uppercase rounded-none">
                   {product.category.replace('-', ' ')}
                 </div>
               </div>
@@ -95,7 +95,7 @@ export function ProductDetailModal({
                     </span>
                     <button 
                       onClick={onClose}
-                      className="p-1.5 bg-neutral-50 hover:bg-neutral-900 hover:text-white rounded-full transition"
+                      className="p-1.5 bg-neutral-50 hover:bg-neutral-900 hover:text-white rounded-none transition border border-neutral-200/30 cursor-pointer"
                       aria-label="Close details"
                     >
                       <X className="w-4 h-4" />
@@ -127,7 +127,7 @@ export function ProductDetailModal({
                           <button
                             key={sz}
                             onClick={() => setSelectedSize(sz)}
-                            className={`px-3 py-2 border text-xs font-mono font-medium rounded transition ${
+                            className={`px-3 py-2 border text-xs font-mono font-medium rounded-none transition cursor-pointer ${
                               selectedSize === sz
                                 ? 'bg-black text-white border-black'
                                 : 'bg-transparent text-neutral-700 border-neutral-200 hover:border-neutral-400'
@@ -149,7 +149,7 @@ export function ProductDetailModal({
                           <button
                             key={color}
                             onClick={() => setSelectedColor(color)}
-                            className={`px-3 py-1.5 border text-xs font-mono rounded transition ${
+                            className={`px-3 py-1.5 border text-xs font-mono rounded-none transition cursor-pointer ${
                               selectedColor === color
                                 ? 'bg-black text-white border-black'
                                 : 'bg-neutral-50 text-neutral-600 border-neutral-200 hover:border-neutral-400'
@@ -166,7 +166,7 @@ export function ProductDetailModal({
                   <div className="border-t border-neutral-100 pt-4 space-y-2 mb-6">
                     {product.details.map((detail, idx) => (
                       <div key={idx} className="flex items-start gap-2 text-[11px] text-neutral-500 font-sans text-left">
-                        <span className="text-black font-bold">▪</span>
+                        <span className="text-[#B58A3D] font-bold">▪</span>
                         <span>{detail}</span>
                       </div>
                     ))}
@@ -178,7 +178,7 @@ export function ProductDetailModal({
                   {/* Add to wishlist icon button */}
                   <button
                     onClick={() => onAddToWishlist(product)}
-                    className={`p-3.5 border transition ${
+                    className={`p-3.5 border transition cursor-pointer ${
                       isWishlisted 
                         ? 'bg-red-500/5 border-red-200 text-red-500' 
                         : 'bg-transparent border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-black'
@@ -192,7 +192,7 @@ export function ProductDetailModal({
                   <button
                     onClick={handleAddClick}
                     disabled={added}
-                    className="flex-1 bg-neutral-900 text-white hover:bg-[#B58A3D] py-3.5 px-6 font-mono text-xs font-bold tracking-[0.15em] uppercase flex items-center justify-center gap-2 transition"
+                    className="flex-1 bg-neutral-900 text-white hover:bg-[#B58A3D] py-3.5 px-6 font-mono text-xs font-bold tracking-[0.15em] uppercase flex items-center justify-center gap-2 transition cursor-pointer"
                   >
                     {added ? (
                       <>

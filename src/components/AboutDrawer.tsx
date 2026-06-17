@@ -44,7 +44,7 @@ export function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
               </div>
               <button 
                 onClick={onClose}
-                className="p-1 px-3 py-1 bg-neutral-100 hover:bg-neutral-950 hover:text-white rounded text-[10px] uppercase font-mono tracking-widest transition"
+                className="p-1 px-3 py-1 bg-neutral-100 hover:bg-neutral-950 hover:text-white rounded-none text-[10px] uppercase font-mono tracking-widest transition"
                 aria-label="Close About Us"
               >
                 CLOSE
@@ -54,7 +54,7 @@ export function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
             {/* Inner Content */}
             <div className="flex-1 overflow-y-auto px-6 py-8 space-y-8 text-left">
               {/* Rich visual banner */}
-              <div className="relative h-44 bg-neutral-200 rounded overflow-hidden shadow-sm">
+              <div className="relative h-44 bg-neutral-200 rounded-none overflow-hidden shadow-sm">
                 <img 
                   src="https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=600" 
                   alt="Craftsmanship workshop" 
@@ -70,13 +70,13 @@ export function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
               {/* Editorial Statement */}
               <div className="space-y-4 font-serif leading-relaxed text-sm text-neutral-600 italic">
                 <p>
-                  Established with a rigor for structural purity and raw light-refracting minerals, <strong className="font-sans not-italic font-semibold text-neutral-900 tracking-wider">AORA</strong> represents the intersection of luxury architectural drapery and geometric statement jewelry.
+                  Established with a rigor for structural purity and raw precious metals, <strong className="font-sans not-italic font-semibold text-neutral-900 tracking-wider">AORA</strong> represents the intersection of luxury architectural jewelry and geometric metalsmithing.
                 </p>
                 <p>
-                  Every piece in our couture collections is engineered and tailored in micro-allocations within our private studio chambers. By doing so, we bypass the mass-production cycle entirely, ensuring that both material density and individual lock stability are pristine and singular.
+                  Every piece in our jewelry collections is engineered and handcrafted in micro-allocations within our private studio chambers. By doing so, we bypass the mass-production cycle entirely, ensuring that both precious metal density and gemstone settings are pristine and singular.
                 </p>
                 <p>
-                  Our digital styling modules and interactive sizers extend tactile bespoke services worldwide, ensuring that each garment commission falls precisely on the wearer in custom alignments.
+                  Our digital styling modules and interactive sizers extend tactile bespoke services worldwide, ensuring that each jewelry commission fits precisely in custom alignments.
                 </p>
               </div>
 
@@ -94,7 +94,7 @@ export function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
                         100% Certified Circularity
                       </h4>
                       <p className="text-[11px] font-sans text-neutral-500 font-light leading-relaxed">
-                        We prioritize heavy Italian-washed silks, organic handspun hemp yarn, and certified post-consumer recycled gold to ensure neutral trace coordinates.
+                        We prioritize heavy Italian-washed silks, organic handspun hemp yarn, and premium wool knits to ensure neutral trace coordinates.
                       </p>
                     </div>
                   </div>
@@ -106,7 +106,7 @@ export function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
                         Hyper-Localized Manufacture
                       </h4>
                       <p className="text-[11px] font-sans text-neutral-500 font-light leading-relaxed">
-                        We design and distribute close to origin points, providing clean living wages for all master-craft weavers, metalsmiths, and atelier handlers.
+                        We design and distribute close to origin points, providing clean living wages for all master-craft weavers, tailors, and atelier handlers.
                       </p>
                     </div>
                   </div>

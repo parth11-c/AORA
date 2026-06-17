@@ -24,16 +24,43 @@ import {
 import { PRODUCTS, MODEL_FITS, Product, ModelFit } from './data';
 import { Navigation } from './components/Navigation';
 import { CartDrawer, CartItem } from './components/CartDrawer';
-import { ProductDetailModal } from './components/ProductDetailModal';
+
 import { GetTheFitAssistant } from './components/GetTheFitAssistant';
 import { AccountView } from './components/AccountView';
 import { NavigationDrawer } from './components/NavigationDrawer';
 import { ContactDrawer } from './components/ContactDrawer';
 
+const formatINR = (price: number) => {
+  return '₹ ' + new Intl.NumberFormat('en-IN').format(price);
+};
+
+function ProductAccordion({ title, children }: { title: string; children: React.ReactNode }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <div className="border-b border-neutral-100 py-3 text-left">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex justify-between items-center text-left text-[12px] font-sans font-semibold tracking-wider text-neutral-800 uppercase cursor-pointer focus:outline-none"
+      >
+        <span>{title}</span>
+        <span className="text-[14px] font-light transition-transform duration-300 transform">
+          {isOpen ? '—' : '>'}
+        </span>
+      </button>
+      {isOpen && (
+        <div className="pt-3 pb-1">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   // Navigation & Filter states
-  const [activeCategory, setActiveCategory] = useState<'all' | 'men' | 'women' | 'kids' | 'featured' | 'new-arrival'>('all');
-  const [viewMode, setViewMode] = useState<'home' | 'collection' | 'account' | 'info'>('home');
+  const [activeCategory, setActiveCategory] = useState<'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival'>('all');
+  const [viewMode, setViewMode] = useState<'home' | 'collection' | 'account' | 'info' | 'product'>('collection');
+  const [gridCols, setGridCols] = useState<4 | 2>(4);
   const [infoSubPage, setInfoSubPage] = useState<'story' | 'store' | 'shipping' | 'terms' | 'returns' | 'privacy'>('story');
   
   // Simulated authenticated user state
@@ -51,7 +78,7 @@ export default function App() {
   // Selected fit to analyze in GetTheFit (AI Assistant)
   const [selectedFit, setSelectedFit] = useState<ModelFit | null>(null);
   
-  // Selected product to preview in Modal
+  // Selected product to preview
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   // Cart & Wishlist state
@@ -71,19 +98,28 @@ export default function App() {
 
   // Load a starter item on mount so user sees a gorgeous filled cart state right away
   useEffect(() => {
-    const starterProduct = PRODUCTS.find(p => p.id === 'na-1'); // Aria Silk Blouse
-    if (starterProduct) {
+    const starterProduct = PRODUCTS.find(p => p.id === 'jewel-2'); // Curve Huggies 18K
+    const secondProduct = PRODUCTS.find(p => p.id === 'jewel-9'); // Blue Enamel Pavé Ear Cuff
+    if (starterProduct && secondProduct) {
       setCartItems([
         {
-          id: `${starterProduct.id}-S-Alabaster White`,
+          id: `${starterProduct.id}-One Size-18K Yellow Gold`,
           product: starterProduct,
-          selectedSize: 'S',
-          selectedColor: 'Alabaster White',
+          selectedSize: 'One Size',
+          selectedColor: '18K Yellow Gold',
+          quantity: 2
+        },
+        {
+          id: `${secondProduct.id}-One Size-18K Yellow Gold / Blue Enamel`,
+          product: secondProduct,
+          selectedSize: 'One Size',
+          selectedColor: '18K Yellow Gold / Blue Enamel',
           quantity: 1
         }
       ]);
     }
   }, []);
+
 
   // Lock body scroll when any drawer or modal is open
   useEffect(() => {
@@ -92,8 +128,7 @@ export default function App() {
       isContactOpen ||
       isCartOpen ||
       isWishlistOpen ||
-      selectedFit !== null ||
-      selectedProduct !== null;
+      selectedFit !== null;
 
     if (isAnyOverlayOpen) {
       document.body.style.overflow = 'hidden';
@@ -109,8 +144,7 @@ export default function App() {
     isContactOpen,
     isCartOpen,
     isWishlistOpen,
-    selectedFit,
-    selectedProduct
+    selectedFit
   ]);
 
   const handleScrollToFit = () => {
@@ -128,14 +162,14 @@ export default function App() {
     handleSelectCategory('all');
   };
 
-  const handleSelectCategory = (cat: 'all' | 'men' | 'women' | 'kids' | 'featured' | 'new-arrival') => {
+  const handleSelectCategory = (cat: 'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival') => {
     setActiveCategory(cat);
     setViewMode('collection');
     setIsNavDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const handleSelectCategoryAndPage = (cat: 'all' | 'men' | 'women' | 'kids' | 'featured' | 'new-arrival') => {
+  const handleSelectCategoryAndPage = (cat: 'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival') => {
     setActiveCategory(cat);
     setViewMode('collection');
     setIsNavDrawerOpen(false);
@@ -225,7 +259,7 @@ export default function App() {
   const bestSellers = PRODUCTS.filter(p => p.isBestseller === true).slice(0, 4);
 
   return (
-    <div className="w-full min-h-screen bg-[#FAF9F6] text-neutral-800 selection:bg-neutral-800 selection:text-white font-sans overflow-x-hidden">
+    <div className="w-full min-h-screen bg-[#FAF9F6] text-neutral-800 selection:bg-neutral-800 selection:text-white font-sans overflow-x-clip">
       
       {/* Navigation Brand Header Component */}
       <Navigation 
@@ -233,17 +267,41 @@ export default function App() {
         wishlistCount={wishlist.length}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenWishlist={() => setIsWishlistOpen(true)}
-        onOpenShopDrawer={() => { setNavDrawerTab('shop'); setIsNavDrawerOpen(true); }}
-        onGoHome={handleGoHome}
+        onOpenShopDrawer={() => {
+          if (isNavDrawerOpen && navDrawerTab === 'shop') {
+            setIsNavDrawerOpen(false);
+          } else {
+            setNavDrawerTab('shop');
+            setIsNavDrawerOpen(true);
+          }
+        }}
+        onGoHome={() => {
+          handleGoHome();
+          setIsNavDrawerOpen(false);
+        }}
         activeCategory={activeCategory}
         onScrollToFit={handleScrollToFit}
         onSelectCategory={handleSelectCategory}
-        onOpenAccount={() => setViewMode('account')}
+        onOpenAccount={() => { setViewMode('account'); setIsNavDrawerOpen(false); }}
         isHome={viewMode === 'home'}
         user={user}
-        onOpenContact={() => setIsContactOpen(true)}
-        onOpenAbout={() => { setNavDrawerTab('about'); setIsNavDrawerOpen(true); }}
-        onOpenSearch={() => { setNavDrawerTab('search'); setIsNavDrawerOpen(true); }}
+        onOpenContact={() => { setIsContactOpen(true); setIsNavDrawerOpen(false); }}
+        onOpenAbout={() => {
+          if (isNavDrawerOpen && navDrawerTab === 'about') {
+            setIsNavDrawerOpen(false);
+          } else {
+            setNavDrawerTab('about');
+            setIsNavDrawerOpen(true);
+          }
+        }}
+        onOpenSearch={() => {
+          if (isNavDrawerOpen && navDrawerTab === 'search') {
+            setIsNavDrawerOpen(false);
+          } else {
+            setNavDrawerTab('search');
+            setIsNavDrawerOpen(true);
+          }
+        }}
         isNavDrawerOpen={isNavDrawerOpen}
         navDrawerTab={navDrawerTab}
       />
@@ -253,7 +311,7 @@ export default function App() {
           {/* ULTRA-MODERN SEAMLESS CINEMATIC VIDEO HERO SECTION (Replicates target layout identically) */}
           <section ref={coreHeroRef} className="w-full h-screen relative bg-black overflow-hidden flex flex-col justify-between">
         
-        {/* Background Looping Video from fashion/jewelry stock */}
+        {/* Background Looping Video */}
         <div className="absolute inset-0 z-0 select-none">
           <video
             autoPlay
@@ -263,8 +321,8 @@ export default function App() {
             className="w-full h-full object-cover brightness-[0.7] contrast-[1.05]"
             referrerPolicy="no-referrer"
           >
-            {/* Elegant luxury jewelry reflection loop */}
-            <source src="https://assets.mixkit.co/videos/preview/mixkit-portrait-of-a-woman-with-gold-jewelry-41584-large.mp4" type="video/mp4" />
+            {/* Local luxury fashion video loop */}
+            <source src="/HeroVid.mp4" type="video/mp4" />
           </video>
           {/* Subtle overlay gradients for high-end cinematic atmosphere */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/35" />
@@ -272,43 +330,6 @@ export default function App() {
 
         {/* Top Spacer for floating header clearance */}
         <div className="h-24"></div>
-
-        {/* Centered Editorial Logo & Collection Subtext on Video */}
-        <div className="w-full text-center z-13 px-4 flex flex-col items-center">
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.2, ease: 'easeOut' }}
-            className="space-y-4 max-w-xl"
-          >
-            <h1 className="font-display font-light text-5xl md:text-8xl tracking-[0.25em] text-white uppercase select-none leading-none">
-              AORA
-            </h1>
-            <p className="font-sans text-[10px] md:text-xs tracking-[0.4em] uppercase text-neutral-300 font-semibold leading-relaxed max-w-lg mx-auto">
-              THE PRECISION BLOB & T-BAR COUTURE COLLECTION
-            </p>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.6, duration: 1 }}
-            className="flex gap-4 mt-8"
-          >
-            <button 
-              onClick={handleScrollToCatalog}
-              className="px-8 py-3 bg-white text-neutral-900 text-[10px] font-sans font-bold tracking-[0.2em] uppercase hover:bg-neutral-100 transition duration-300 shadow-sm"
-            >
-              Shop Collection
-            </button>
-            <button 
-              onClick={handleScrollToFit}
-              className="px-8 py-3 bg-transparent border border-white text-white text-[10px] font-sans font-bold tracking-[0.2em] uppercase hover:bg-white hover:text-neutral-900 transition duration-300"
-            >
-              Atelier Stylist
-            </button>
-          </motion.div>
-        </div>
 
         {/* Bottom indicator replicates target mockup `< T-BARS >` identically */}
         <div className="w-full py-8 text-center z-10 select-none">
@@ -328,156 +349,278 @@ export default function App() {
         </>
       )}
 
-      {viewMode === 'collection' && (
-        /* GORGEOUS STANDALONE COLLECTION/CATEGORY PAGE! */
-        <div className="pt-28 min-h-[70vh] bg-[#F5F2EB]">
-          {/* Collection Header */}
-          <div className="bg-[#FAF7F2] border-b border-neutral-200/60 py-16 px-6 text-center">
-            <div className="max-w-4xl mx-auto space-y-4">
-              <div className="flex justify-center items-center gap-2 text-[10px] uppercase font-mono tracking-widest text-[#B58A3D] font-bold">
-                <button 
-                  onClick={handleGoHome} 
-                  className="hover:text-black transition duration-300 flex items-center gap-1 focus:outline-none"
-                >
-                  ← Atelier Home
-                </button>
-                <span className="text-neutral-300">/</span>
-                <span>AORA Couture Archive</span>
-              </div>
-              <h1 className="font-display font-light text-4xl md:text-6xl tracking-[0.25em] uppercase text-neutral-900 mt-2">
-                {activeCategory === 'new-arrival' ? 'New Arrivals' : activeCategory === 'featured' ? 'Best Sellers' : activeCategory === 'all' ? 'All Collections' : `${activeCategory} Collection`}
-              </h1>
-              <p className="text-xs sm:text-sm font-serif text-neutral-500 italic max-w-md mx-auto leading-relaxed">
-                {activeCategory === 'new-arrival' 
-                  ? 'Fluid, light-refracting linen wraps and bespoke materials crafted in premium limited runs.' 
-                  : activeCategory === 'featured' 
-                  ? 'The finest hand-locked cashmere structural coats and organically contoured vermeil statement pieces.' 
-                  : activeCategory === 'women'
-                  ? 'Timeless feminine drapery and sculptural silhouettes optimized for luxury editorial expression.'
-                  : activeCategory === 'men'
-                  ? 'Impeccable architectural suiting, raw geometric chains, and fine tailored weaves.'
-                  : activeCategory === 'kids'
-                  ? 'Cloud-soft miniature cashmere wraps, designed specifically for younger family trendsetters.'
-                  : 'Refined architectural lines designed for precision styling and daily editorial distinction.'}
-              </p>
+           {viewMode === 'collection' && (
+        <div className="pt-28 min-h-[70vh] bg-white">
+          {/* Mockup Shop View Header Control Bar */}
+          <div className="max-w-[1400px] mx-auto px-6 md:px-12 pt-8 pb-6 border-b border-neutral-100 flex justify-between items-center text-[12px] md:text-[13px] font-sans text-neutral-800 uppercase tracking-widest select-none">
+            <div className="flex items-center gap-2">
+              <span className="text-neutral-450">View :</span>
+              <button 
+                onClick={() => setGridCols(4)}
+                className={`cursor-pointer hover:text-neutral-900 transition ${gridCols === 4 ? 'font-bold border-b border-black pb-0.5' : 'text-neutral-400'}`}
+              >
+                Four
+              </button>
+              <button 
+                onClick={() => setGridCols(2)}
+                className={`cursor-pointer hover:text-neutral-900 transition ${gridCols === 2 ? 'font-bold border-b border-black pb-0.5' : 'text-neutral-400'}`}
+              >
+                Two
+              </button>
             </div>
-          </div>
-
-          {/* Category Filter Pills on Collection Page */}
-          <div className="max-w-7xl mx-auto px-6 pt-12 pb-4 flex flex-col sm:flex-row justify-between items-center gap-4">
-            <div className="text-[11px] font-sans text-neutral-450 uppercase tracking-[0.15em]">
-              Showing {filteredProducts.length} Couture {filteredProducts.length === 1 ? 'Design' : 'Designs'}
-            </div>
-            
-            <div className="flex flex-wrap justify-center gap-5 text-[10px] font-sans font-semibold tracking-wider uppercase text-neutral-400">
+            <div>
               <button 
-                onClick={() => handleSelectCategory('all')}
-                className={`hover:text-neutral-900 transition ${activeCategory === 'all' ? 'text-neutral-900 font-bold border-b border-neutral-900 pb-1' : ''}`}
+                className="cursor-pointer hover:text-neutral-900 transition"
+                onClick={() => alert("Filters applied.")}
               >
-                All
-              </button>
-              <button 
-                onClick={() => handleSelectCategory('new-arrival')}
-                className={`hover:text-neutral-900 transition ${activeCategory === 'new-arrival' ? 'text-neutral-900 font-bold border-b border-neutral-900 pb-1' : ''}`}
-              >
-                New Arrivals
-              </button>
-              <button 
-                onClick={() => handleSelectCategory('featured')}
-                className={`hover:text-neutral-900 transition ${activeCategory === 'featured' ? 'text-neutral-900 font-bold border-b border-neutral-900 pb-1' : ''}`}
-              >
-                Best Sellers
-              </button>
-              <button 
-                onClick={() => handleSelectCategory('women')}
-                className={`hover:text-neutral-900 transition ${activeCategory === 'women' ? 'text-neutral-900 font-bold border-b border-neutral-900 pb-1' : ''}`}
-              >
-                Women
-              </button>
-              <button 
-                onClick={() => handleSelectCategory('men')}
-                className={`hover:text-neutral-900 transition ${activeCategory === 'men' ? 'text-neutral-900 font-bold border-b border-neutral-900 pb-1' : ''}`}
-              >
-                Men
-              </button>
-              <button 
-                onClick={() => handleSelectCategory('kids')}
-                className={`hover:text-neutral-900 transition ${activeCategory === 'kids' ? 'text-neutral-900 font-bold border-b border-neutral-900 pb-1' : ''}`}
-              >
-                Kids
+                Filter & Sort
               </button>
             </div>
           </div>
 
           {/* Collection Grid */}
-          <div className="max-w-7xl mx-auto px-6 py-12">
+          <div className="max-w-[1400px] mx-auto px-6 md:px-12 py-12">
             {filteredProducts.length === 0 ? (
               <div className="py-24 text-center text-neutral-500 font-sans tracking-[0.2em] uppercase text-xs">
                 No designs registered in this collection folder.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-8 gap-y-12">
+              <div className={`grid ${gridCols === 4 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-1 md:grid-cols-2'} gap-x-8 gap-y-12`}>
                 {filteredProducts.map((p) => {
-                  const isFav = wishlist.some(item => item.id === p.id);
                   return (
                     <div 
                       key={p.id}
-                      onClick={() => setSelectedProduct(p)}
-                      className="group cursor-pointer flex flex-col justify-between text-left animate-fade-in"
+                      onClick={() => {
+                        setSelectedProduct(p);
+                        setViewMode('product');
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                      }}
+                      className="group cursor-pointer flex flex-col text-left"
                     >
-                      {/* Clean Ivory box with beautiful crop aspect ratios */}
-                      <div className="aspect-[4/5] rounded-lg overflow-hidden bg-white border border-neutral-200/40 relative shadow-sm hover:shadow-md transition-shadow duration-500">
+                      {/* Clean white box with aspect ratios */}
+                      <div className="aspect-[4/5] rounded-none overflow-hidden bg-neutral-50 border border-neutral-100 relative hover:shadow-sm transition duration-500">
                         <img 
                           src={p.image} 
                           alt={p.name} 
-                          className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-700"
+                          className="w-full h-full object-cover group-hover:scale-101 transition-transform duration-700"
                           referrerPolicy="no-referrer"
                         />
-                        
-                        {/* Floating Luxury Wishlist Heart */}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleWishlist(p);
-                          }}
-                          className="absolute top-4 right-4 p-2.5 bg-white/75 backdrop-blur-md hover:bg-white text-neutral-800 hover:text-red-500 rounded-full shadow-sm transition duration-300 z-10"
-                        >
-                          <Heart className={`w-3.5 h-3.5 ${isFav ? 'text-red-500 fill-current' : 'text-neutral-600'}`} />
-                        </button>
-
-                        {/* Gentle hover specification tag */}
-                        <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-6">
-                          <span className="bg-white/90 backdrop-blur px-4 py-2 text-[9px] font-sans font-bold tracking-widest uppercase text-neutral-850 shadow-sm">
-                            Inspect Specs
-                          </span>
-                        </div>
                       </div>
 
-                      {/* Rating stars and Metadata panel */}
-                      <div className="mt-5 space-y-1.5 px-0.5">
-                        <div className="flex items-center gap-1">
-                          <div className="flex text-amber-600/80">
-                            {[...Array(5)].map((_, starIdx) => (
-                              <Star key={starIdx} className="w-3 h-3 fill-current" />
-                            ))}
-                          </div>
-                          <span className="text-[9px] text-neutral-400 font-mono tracking-wider">
-                            {p.reviewsCount}
-                          </span>
-                        </div>
-
-                        <div className="flex justify-between items-start gap-2">
-                          <h3 className="text-sm font-display font-light text-neutral-800 tracking-wide uppercase group-hover:text-amber-800 transition">
-                            {p.name}
-                          </h3>
-                          <span className="text-xs font-mono font-medium text-neutral-500">${p.price.toFixed(2)}</span>
-                        </div>
+                      {/* Title and Price */}
+                      <div className="mt-4 space-y-1 px-0.5">
+                        <h3 className="text-[12px] sm:text-[13px] font-sans font-bold text-neutral-900 tracking-wider uppercase group-hover:text-neutral-700 transition">
+                          {p.name}
+                        </h3>
+                        <span className="text-[11px] sm:text-[12px] font-sans font-light text-neutral-550 block">
+                          {formatINR(p.price)}
+                        </span>
                       </div>
                     </div>
                   );
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {viewMode === 'product' && selectedProduct && (
+        <div className="pt-28 pb-20 min-h-[85vh] bg-white">
+          <div className="max-w-[1400px] w-full mx-auto px-6 md:px-12">
+            
+            {/* Two Column details structure */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-start">
+              
+              {/* Left Column: Product images (Stacked vertically on desktop, swipe carousel on mobile) */}
+              <div className="md:col-span-7 flex flex-row md:flex-col overflow-x-auto md:overflow-x-visible snap-x snap-mandatory md:snap-none space-x-4 md:space-x-0 md:space-y-6 pr-2 scrollbar-none pb-4 md:pb-0">
+                {selectedProduct.images && selectedProduct.images.length > 0 ? (
+                  selectedProduct.images.map((imgUrl, idx) => (
+                    <div key={idx} className="bg-neutral-50 overflow-hidden border border-neutral-100/50 flex-shrink-0 w-[85vw] md:w-full snap-center">
+                      <img
+                        src={imgUrl}
+                        alt={`${selectedProduct.name} view ${idx + 1}`}
+                        className="w-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                  ))
+                ) : (
+                  <div className="bg-neutral-50 aspect-[4/5] flex items-center justify-center border border-neutral-100 w-full flex-shrink-0">
+                    <img
+                      src={selectedProduct.image}
+                      alt={selectedProduct.name}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Right Column: Sticky details */}
+              <div className="md:col-span-5 sticky top-28 space-y-6 text-left">
+                {/* Category Breadcrumb */}
+                <div className="text-[11px] font-sans tracking-[0.15em] text-neutral-400 uppercase font-semibold">
+                  {selectedProduct.category}
+                </div>
+
+                {/* Title and Wishlist Heart */}
+                <div className="flex justify-between items-start gap-4">
+                  <h1 className="text-xl sm:text-2xl font-sans font-bold tracking-wider text-neutral-900 uppercase">
+                    {selectedProduct.name}
+                  </h1>
+                  <button
+                    onClick={() => handleToggleWishlist(selectedProduct)}
+                    className="p-1 hover:opacity-50 transition cursor-pointer"
+                  >
+                    <Heart 
+                      className={`w-5 h-5 ${
+                        wishlist.some(item => item.id === selectedProduct.id)
+                          ? 'text-red-500 fill-current'
+                          : 'text-neutral-800'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Price */}
+                <div className="text-[16px] sm:text-[18px] font-sans text-neutral-900 font-semibold mt-1">
+                  {formatINR(selectedProduct.price)}
+                </div>
+
+                {/* Model Swatch Image Card (Image 2 style) */}
+                <div className="flex items-center gap-4 py-3 border-y border-neutral-100 mt-2">
+                  <div className="w-16 h-20 bg-neutral-50 border border-neutral-200 overflow-hidden flex-shrink-0">
+                    <img 
+                      src={selectedProduct.images[1] || selectedProduct.image} 
+                      alt="Styling swatch" 
+                      className="w-full h-full object-cover" 
+                      referrerPolicy="no-referrer"
+                    />
+                  </div>
+                  <div className="text-left">
+                    <span className="text-[9px] font-mono tracking-widest text-[#B58A3D] uppercase font-bold block">
+                      STYLING SWATCH
+                    </span>
+                    <p className="text-[11px] text-neutral-500 max-w-[200px] leading-snug mt-1 font-light">
+                      Visualized on-model detail view under professional studio exposure.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <p className="text-[13px] font-sans text-neutral-600 leading-relaxed font-light mt-4">
+                  {selectedProduct.description}
+                </p>
+
+                {/* Product Code & Shipping Indicator */}
+                <div className="space-y-1.5 pt-2">
+                  <div className="text-[12px] font-sans text-neutral-500 flex items-center gap-2">
+                    <span className="font-medium">Product Code:</span>
+                    <span className="text-neutral-800">TBS-{selectedProduct.id.toUpperCase()}</span>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(`TBS-${selectedProduct.id.toUpperCase()}`);
+                        alert("Product code copied!");
+                      }}
+                      className="p-0.5 hover:text-black transition"
+                      title="Copy Product Code"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  <div className="text-[12px] font-sans text-neutral-800 italic font-medium">
+                    Ready to ship
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="space-y-3 pt-4 border-t border-neutral-100">
+                  <button
+                    onClick={() => {
+                      handleAddToCart(selectedProduct, 'One Size', '18K Yellow Gold');
+                      setIsCartOpen(true);
+                    }}
+                    className="w-full bg-black hover:bg-neutral-900 text-white py-3.5 text-[11px] font-sans font-bold tracking-[0.2em] uppercase transition cursor-pointer"
+                  >
+                    ADD TO CART
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      alert(`Enquiry for ${selectedProduct.name} has been initiated.`);
+                    }}
+                    className="w-full bg-white hover:bg-neutral-50 text-black border border-black py-3.5 text-[11px] font-sans font-bold tracking-[0.2em] uppercase transition cursor-pointer"
+                  >
+                    ENQUIRE
+                  </button>
+                </div>
+
+                {/* Accordion Tabs */}
+                <div className="pt-4 border-t border-neutral-100 space-y-1">
+                  <ProductAccordion title="Product Details">
+                    <ul className="list-disc list-inside space-y-1 text-neutral-500 font-light text-[12px]">
+                      {selectedProduct.details.map((detail, idx) => (
+                        <li key={idx}>{detail}</li>
+                      ))}
+                    </ul>
+                  </ProductAccordion>
+
+                  <ProductAccordion title="Delivery & Returns">
+                    <p className="text-neutral-500 font-light text-[12px] leading-relaxed">
+                      Complimentary fully-secured priority shipping across India. Standard dispatch within 2-4 business days. Returns accepted within 14 days under original seal certification.
+                    </p>
+                  </ProductAccordion>
+                </div>
+              </div>
+
+            </div>
+
+            {/* RELATED PRODUCTS BOTTOM CAROUSEL / GRID SECTION */}
+            <div className="mt-28 pt-16 border-t border-neutral-100 text-left">
+              <div className="flex gap-8 border-b border-neutral-100 pb-3 mb-8 text-[11px] font-sans font-bold tracking-[0.2em] uppercase">
+                <span className="text-neutral-900 border-b border-black pb-3 cursor-pointer">
+                  RELATED PRODUCTS
+                </span>
+                <span className="text-neutral-400 cursor-pointer hover:text-neutral-600 transition pb-3">
+                  RECENTLY VIEWED
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
+                {PRODUCTS.filter(p => p.id !== selectedProduct.id).slice(0, 4).map((p) => (
+                  <div
+                    key={p.id}
+                    onClick={() => {
+                      setSelectedProduct(p);
+                      window.scrollTo({ top: 0, behavior: 'instant' });
+                    }}
+                    className="group cursor-pointer flex flex-col text-left"
+                  >
+                    <div className="aspect-[4/5] bg-neutral-50 overflow-hidden border border-neutral-100">
+                      <img
+                        src={p.image}
+                        alt={p.name}
+                        className="w-full h-full object-cover group-hover:scale-101 transition duration-500"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                    <div className="mt-4 space-y-1">
+                      <h4 className="text-[12px] font-sans font-bold tracking-wide text-neutral-800 uppercase group-hover:text-neutral-900 transition">
+                        {p.name}
+                      </h4>
+                      <span className="text-[11px] font-sans text-neutral-500 block font-light">
+                        {formatINR(p.price)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
           </div>
         </div>
       )}
@@ -555,7 +698,7 @@ export default function App() {
               </div>
 
               {/* Main Content Area */}
-              <div className="flex-1 min-w-0 bg-white border border-neutral-100 p-8 md:p-12 shadow-sm rounded-xs relative">
+              <div className="flex-1 min-w-0 bg-white border border-neutral-100 p-8 md:p-12 shadow-sm rounded-none relative">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={infoSubPage}
@@ -567,7 +710,7 @@ export default function App() {
                   >
                     {infoSubPage === 'story' && (
                       <div className="flex flex-col md:flex-row gap-8 items-stretch">
-                        <div className="w-full md:w-5/12 min-h-[300px] bg-neutral-100 overflow-hidden relative rounded-xs">
+                        <div className="w-full md:w-5/12 min-h-[300px] bg-neutral-100 overflow-hidden relative rounded-none">
                           <img
                             src="https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=600"
                             alt="Fine Atelier Workshop"
@@ -589,13 +732,13 @@ export default function App() {
 
                             <div className="space-y-4 font-serif italic text-neutral-600 text-[14.5px] leading-relaxed">
                               <p>
-                                Established with a devotion to structural purity and raw materials, <strong className="font-sans not-italic font-bold text-neutral-900">AORA</strong> represents the intersection of luxury geometric armor and flowing textile drape.
+                                Established with a devotion to structural purity and raw precious metals, <strong className="font-sans not-italic font-bold text-neutral-900">AORA</strong> represents the intersection of luxury architectural jewelry and handcrafted metalsmithing.
                               </p>
                               <p>
-                                Bypassing standard seasonal fashion schedules, our private studio manufactures garments and hand-soldered cast jewelry links in specialized, micro-batch allocations close to origin channels.
+                                Bypassing standard seasonal fashion schedules, our private studio manufactures jewelry and hand-finished architectural settings close to origin channels.
                               </p>
                               <p>
-                                We believe luxury resides in complete transparency—valuing ethical craftsmanship, circular post-consumer certified gold vermeil, and rich silk crepes above volume.
+                                We believe luxury resides in complete transparency—valuing ethical craftsmanship, circular post-consumer certified materials, and rich precious gems above volume.
                               </p>
                             </div>
                           </div>
@@ -620,13 +763,13 @@ export default function App() {
                           <span className="text-[10px] font-mono tracking-[0.25em] text-[#B58A3D] uppercase font-bold">Atelier Locations</span>
                           <h2 className="text-3xl font-display font-light uppercase tracking-widest text-neutral-900">Our Flagship Hubs</h2>
                           <p className="text-xs font-serif text-neutral-500 leading-relaxed italic max-w-2xl pt-2">
-                            Join us at our flagships and physical archives to experience tactile custom draping services, ring diagnostics, and private collection displays.
+                            Join us at our flagships and physical archives to experience tactile custom draping services, personalized style diagnostics, and private collection displays.
                           </p>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
                           {/* Mumbai */}
-                          <div className="p-6 border border-neutral-100 bg-neutral-50/50 hover:bg-neutral-50 transition-colors duration-300 space-y-4 rounded-xs">
+                          <div className="p-6 border border-neutral-100 bg-neutral-50/50 hover:bg-neutral-50 transition-colors duration-300 space-y-4 rounded-none">
                             <span className="text-[9px] font-mono tracking-wider text-[#B58A3D] uppercase font-bold block">01 / India</span>
                             <h4 className="text-sm font-sans font-bold text-neutral-950 tracking-wider uppercase">THE COLABA CHAMBERS</h4>
                             <p className="text-[11.5px] text-neutral-600 leading-relaxed font-sans">
@@ -640,7 +783,7 @@ export default function App() {
                           </div>
 
                           {/* Milan */}
-                          <div className="p-6 border border-neutral-100 bg-neutral-50/50 hover:bg-neutral-50 transition-colors duration-300 space-y-4 rounded-xs">
+                          <div className="p-6 border border-neutral-100 bg-neutral-50/50 hover:bg-neutral-50 transition-colors duration-300 space-y-4 rounded-none">
                             <span className="text-[9px] font-mono tracking-wider text-[#B58A3D] uppercase font-bold block">02 / Italy</span>
                             <h4 className="text-sm font-sans font-bold text-neutral-950 tracking-wider uppercase">VIA DELLA SPIGA ATELIER</h4>
                             <p className="text-[11.5px] text-neutral-600 leading-relaxed font-sans">
@@ -654,7 +797,7 @@ export default function App() {
                           </div>
 
                           {/* New York */}
-                          <div className="p-6 border border-neutral-100 bg-neutral-50/50 hover:bg-neutral-50 transition-colors duration-300 space-y-4 rounded-xs">
+                          <div className="p-6 border border-neutral-100 bg-neutral-50/50 hover:bg-neutral-50 transition-colors duration-300 space-y-4 rounded-none">
                             <span className="text-[9px] font-mono tracking-wider text-[#B58A3D] uppercase font-bold block">03 / USA</span>
                             <h4 className="text-sm font-sans font-bold text-neutral-950 tracking-wider uppercase">MERCER STREET SALON</h4>
                             <p className="text-[11.5px] text-neutral-600 leading-relaxed font-sans">
@@ -668,7 +811,7 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="p-5 border border-dashed border-neutral-200 bg-neutral-50/30 text-center text-xs text-neutral-500 font-sans tracking-wide mt-6 leading-relaxed rounded-xs">
+                        <div className="p-5 border border-dashed border-neutral-200 bg-neutral-50/30 text-center text-xs text-neutral-500 font-sans tracking-wide mt-6 leading-relaxed rounded-none">
                           For private fitting requests or bespoke commission inquiries at any of our ateliers, please contact our physical support channels via <button onClick={() => setIsContactOpen(true)} className="font-bold underline text-neutral-800 hover:text-[#B58A3D] cursor-pointer">Private Bookings</button>.
                         </div>
                       </div>
@@ -687,7 +830,7 @@ export default function App() {
                               <span className="w-1.5 h-1.5 bg-[#B58A3D] rounded-full"></span> 1. Worldwide Courier Channels
                             </h3>
                             <p className="pl-3.5 text-neutral-600 font-light">
-                              AORA commissions secure, priority air transport routes for all orders. Since each couture selection undergoes meticulous engineering, expect processing within 2–4 business days.
+                              AORA commissions secure, priority air transport routes for all orders. Since each jewelry selection undergoes meticulous engineering, expect processing within 2–4 business days.
                             </p>
                           </div>
                           
@@ -705,7 +848,7 @@ export default function App() {
                               <span className="w-1.5 h-1.5 bg-[#B58A3D] rounded-full"></span> 3. Direct Signature Handover
                             </h3>
                             <p className="pl-3.5 text-neutral-600 font-light">
-                              To secure value, all fine jewelry boxes and raw silk commissions are transported in tamper-evident materials and require a live digital signature on physical delivery.
+                              To secure value, all luxury garments and raw silk commissions are transported in tamper-evident materials and require a live digital signature on physical delivery.
                             </p>
                           </div>
                         </div>
@@ -772,7 +915,7 @@ export default function App() {
                               <span className="w-1.5 h-1.5 bg-[#B58A3D] rounded-full"></span> 2. Limited Releases
                             </h3>
                             <p className="pl-3.5 text-neutral-600 font-light">
-                              We manufacture garments and cast gold jewelry in limited, single-allocation runs to minimize structural waste and uphold standard ethical work mandates. We reserve final distribution discretion.
+                              We manufacture garments and tailored knits in limited, single-allocation runs to minimize structural waste and uphold standard ethical work mandates. We reserve final distribution discretion.
                             </p>
                           </div>
 
@@ -1024,7 +1167,7 @@ export default function App() {
           {/* Sub-footer bottom bar */}
           <div className="border-t border-[#f0f0f0] mt-16 pt-8 flex flex-col sm:flex-row justify-between items-center text-[12.5px] font-sans text-neutral-500 tracking-wide">
             <div>
-              <span>&copy; Aora 2026</span>
+              <span>&copy; AORA 2026</span>
             </div>
             <div className="flex space-x-8 mt-4 sm:mt-0 font-normal">
               <button 
@@ -1145,15 +1288,7 @@ export default function App() {
         onAddMultipleToCart={handleAddMultipleToCart}
       />
 
-      {/* Product Detail inspectors */}
-      <ProductDetailModal 
-        isOpen={selectedProduct !== null}
-        onClose={() => setSelectedProduct(null)}
-        product={selectedProduct}
-        onAddToCart={handleAddToCart}
-        onAddToWishlist={handleToggleWishlist}
-        isWishlisted={selectedProduct ? wishlist.some(item => item.id === selectedProduct.id) : false}
-      />
+
 
       {/* Subtle Wishlist Toast HUD */}
       <div className="fixed top-24 right-4 sm:right-6 z-[100] flex flex-col gap-3 pointer-events-none max-w-sm w-full px-4 sm:px-0">
@@ -1225,6 +1360,8 @@ export default function App() {
         onOpenStoreModal={() => handleOpenInfoPage('store')}
         onOpenMeetModal={() => handleOpenInfoPage('story')}
         user={user}
+        onOpenAccount={() => { setViewMode('account'); setIsNavDrawerOpen(false); }}
+        onOpenContact={() => { setIsContactOpen(true); setIsNavDrawerOpen(false); }}
       />
     </div>
   );

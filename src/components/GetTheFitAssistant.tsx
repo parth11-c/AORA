@@ -150,7 +150,7 @@ export function GetTheFitAssistant({
               </div>
               <button 
                 onClick={onClose}
-                className="text-[9px] font-mono tracking-widest px-3 py-1 bg-neutral-100 hover:bg-neutral-950 hover:text-white rounded transition uppercase"
+                className="text-[9px] font-mono tracking-widest px-3 py-1 bg-neutral-100 hover:bg-neutral-950 hover:text-white rounded-none transition uppercase"
               >
                 CLOSE
               </button>
@@ -195,15 +195,15 @@ export function GetTheFitAssistant({
                 </h4>
                 <div className="grid grid-cols-1 gap-2.5">
                   {fitProducts.map(p => (
-                    <div key={p.id} className="flex items-center gap-3 p-2.5 bg-white border border-neutral-100 shadow-sm">
-                      <div className="w-10 h-12 bg-neutral-100 overflow-hidden rounded flex-shrink-0">
+                    <div key={p.id} className="flex items-center gap-3 p-2.5 bg-white border border-neutral-100 shadow-sm rounded-none">
+                      <div className="w-10 h-12 bg-neutral-100 overflow-hidden rounded-none flex-shrink-0">
                         <img src={p.image} alt={p.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-bold text-neutral-800 truncate uppercase tracking-wide">{p.name}</div>
                         <div className="text-[10px] text-neutral-400 font-mono tracking-wider">${p.price}</div>
                       </div>
-                      <div className="p-1 px-3 bg-neutral-50 border border-neutral-200 text-[10px] font-mono rounded">
+                      <div className="p-1 px-3 bg-neutral-50 border border-neutral-200 text-[10px] font-mono rounded-none">
                         {p.sizes.includes(sizePreference) ? sizePreference : p.sizes[0]}
                       </div>
                     </div>
@@ -212,7 +212,7 @@ export function GetTheFitAssistant({
               </div>
 
               {/* Sizing Interactive Panel */}
-              <div className="p-5 bg-white border border-neutral-200/60 shadow-sm space-y-4 text-left">
+              <div className="p-5 bg-white border border-neutral-200/60 shadow-sm space-y-4 text-left rounded-none">
                 <h4 className="text-[10px] font-mono tracking-[0.2em] font-bold text-neutral-800 uppercase flex items-center gap-1.5">
                   <Ruler className="w-4 h-4 text-[#B58A3D]" /> CALIBRATE YOUR BODY PROFILE
                 </h4>
@@ -229,7 +229,7 @@ export function GetTheFitAssistant({
                     max="210" 
                     value={heightCm}
                     onChange={(e) => setHeightCm(parseInt(e.target.value))}
-                    className="w-full h-1 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-neutral-900"
+                    className="w-full h-1 bg-neutral-200 rounded-none appearance-none cursor-pointer accent-neutral-900"
                   />
                   <div className="flex justify-between text-[9px] font-mono text-neutral-400 uppercase tracking-wider">
                     <span>150 CM (4'11")</span>
@@ -249,7 +249,7 @@ export function GetTheFitAssistant({
                         <button
                           key={s}
                           onClick={() => setSizePreference(s)}
-                          className={`flex-1 py-1.5 border font-mono text-[10px] font-bold rounded transition ${
+                          className={`flex-1 py-1.5 border font-mono text-[10px] font-bold rounded-none transition ${
                             sizePreference === s 
                               ? 'bg-neutral-900 text-white border-neutral-900 shadow-sm' 
                               : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
@@ -269,7 +269,7 @@ export function GetTheFitAssistant({
                     <select
                       value={vibe}
                       onChange={(e) => setVibe(e.target.value)}
-                      className="w-full bg-white border border-neutral-200 rounded px-2 py-1.5 font-mono text-[11px] focus:outline-none focus:border-neutral-900 text-neutral-800"
+                      className="w-full bg-white border border-neutral-200 rounded-none px-2 py-1.5 font-mono text-[11px] focus:outline-none focus:border-neutral-900 text-neutral-800"
                     >
                       {VIBE_OPTIONS.map(opt => (
                         <option key={opt.id} value={opt.id}>{opt.label}</option>
@@ -281,7 +281,7 @@ export function GetTheFitAssistant({
                 <button
                   onClick={handleGetAdvice}
                   disabled={isLoading}
-                  className="w-full mt-2 bg-neutral-900 hover:bg-neutral-800 text-white py-3 px-4 font-mono text-[10px] font-bold tracking-[0.2em] uppercase flex items-center justify-center gap-2 transition shadow"
+                  className="w-full mt-2 bg-neutral-900 hover:bg-neutral-800 text-white py-3 px-4 font-mono text-[10px] font-bold tracking-[0.2em] uppercase flex items-center justify-center gap-2 transition shadow rounded-none"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-[#B58A3D]" /> 
                   {isLoading ? "ADVISING FIT & PROPORTIONS..." : "AI ATELIER CALIBRATION DIRECTIVE"}
@@ -295,7 +295,7 @@ export function GetTheFitAssistant({
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
-                    className="p-8 bg-neutral-950 text-white border border-neutral-900 text-center flex flex-col items-center justify-center space-y-4 shadow-xl"
+                    className="p-8 bg-neutral-950 text-white border border-neutral-900 text-center flex flex-col items-center justify-center space-y-4 shadow-xl rounded-none"
                   >
                     <div className="w-8 h-8 rounded-full border border-white/20 border-t-[#B58A3D] animate-spin" />
                     <div className="space-y-1">
@@ -313,9 +313,9 @@ export function GetTheFitAssistant({
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="p-5 bg-neutral-950 text-[#FAF9F6] border border-neutral-900 space-y-3.5 shadow-md text-left"
+                    className="p-5 bg-neutral-950 text-[#FAF9F6] border border-neutral-900 space-y-3.5 shadow-md text-left rounded-none"
                   >
-                    <div className="flex items-center gap-1.5 text-[9px] font-mono bg-[#B58A3D]/10 border border-[#B58A3D]/30 text-[#B58A3D] px-2.5 py-1 rounded w-max font-bold tracking-widest uppercase">
+                    <div className="flex items-center gap-1.5 text-[9px] font-mono bg-[#B58A3D]/10 border border-[#B58A3D]/30 text-[#B58A3D] px-2.5 py-1 rounded-none w-max font-bold tracking-widest uppercase">
                       <Sparkles className="w-3.5 h-3.5" /> BHƎИDƎ ATELIER RECONSTRUCT DIRECTIVE
                     </div>
                     {/* Rendered Advice formatted simply */}

@@ -5,7 +5,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, X, ChevronRight, Sliders, Sparkles, Check, Phone, Mail } from 'lucide-react';
+import { Search, X, ChevronRight, Sparkles } from 'lucide-react';
 import { Product, PRODUCTS } from '../data';
 
 interface NavigationDrawerProps {
@@ -13,12 +13,14 @@ interface NavigationDrawerProps {
   onClose: () => void;
   activeTab: 'shop' | 'about' | 'search';
   setActiveTab: (tab: 'shop' | 'about' | 'search') => void;
-  onSelectCategoryAndPage: (cat: 'all' | 'men' | 'women' | 'kids' | 'featured' | 'new-arrival') => void;
+  onSelectCategoryAndPage: (cat: 'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival') => void;
   onSelectProduct: (product: Product) => void;
   onOpenStoreModal?: () => void;
   onOpenMeetModal?: () => void;
   onExecuteSearchKeywords?: (keyword: string) => void;
   user?: { name: string; email: string; } | null;
+  onOpenAccount?: () => void;
+  onOpenContact?: () => void;
 }
 
 export function NavigationDrawer({
@@ -31,7 +33,9 @@ export function NavigationDrawer({
   onOpenStoreModal,
   onOpenMeetModal,
   onExecuteSearchKeywords,
-  user
+  user,
+  onOpenAccount,
+  onOpenContact
 }: NavigationDrawerProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -45,7 +49,7 @@ export function NavigationDrawer({
     }
   }, [isOpen, activeTab]);
 
-  // Handle keys
+  // Handle Escape key to close
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -81,6 +85,14 @@ export function NavigationDrawer({
     }
   };
 
+  const formatINR = (value: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0
+    }).format(value);
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -102,27 +114,49 @@ export function NavigationDrawer({
             transition={{ type: 'spring', damping: 28, stiffness: 220 }}
             className="fixed left-0 top-0 bottom-0 w-full sm:max-w-md bg-white text-neutral-900 z-50 shadow-2xl flex flex-col pointer-events-auto border-r border-[#ecebeb]"
           >
-            {/* 
-              Drawer Header Spacer (leaves high-contrast clear space for static navbar links "Shop", "About Us", "Search" to render on top of the drawer).
-              We also position the Close button on the right, aligned with the header structure.
-            */}
-            <div className="h-20 md:h-[84px] px-6 sm:px-8 flex items-center justify-end relative shrink-0">
-              {/* Close Button on the right of the drawer panel */}
-              <button
-                id="drawer-close-btn"
-                onClick={onClose}
-                className="p-1 text-neutral-450 hover:text-neutral-950 transition cursor-pointer relative z-10"
-                aria-label="Close menu"
-              >
-                <X className="w-4.5 h-4.5" />
-              </button>
+            {/* Drawer Header (Tabs on left, close on right) */}
+            <div className="h-20 md:h-[84px] px-6 sm:px-8 flex items-center justify-between relative shrink-0 border-b border-neutral-100/50">
+              
+              {/* Left Side: Shop / About / Search Tab Triggers */}
+              <div className="flex md:hidden items-center space-x-6 text-[13px] font-sans font-semibold uppercase tracking-wider">
+                <button
+                  onClick={() => setActiveTab('shop')}
+                  className={`pb-1 transition cursor-pointer hover:opacity-75 focus:outline-none ${
+                    activeTab === 'shop'
+                      ? 'text-neutral-950 border-b border-neutral-950 font-bold'
+                      : 'text-neutral-400'
+                  }`}
+                >
+                  Shop
+                </button>
+                <button
+                  onClick={() => setActiveTab('about')}
+                  className={`pb-1 transition cursor-pointer hover:opacity-75 focus:outline-none ${
+                    activeTab === 'about'
+                      ? 'text-neutral-950 border-b border-neutral-950 font-bold'
+                      : 'text-neutral-400'
+                  }`}
+                >
+                  About Us
+                </button>
+                <button
+                  onClick={() => setActiveTab('search')}
+                  className={`pb-1 transition cursor-pointer hover:opacity-75 focus:outline-none ${
+                    activeTab === 'search'
+                      ? 'text-neutral-950 border-b border-neutral-950 font-bold'
+                      : 'text-neutral-400'
+                  }`}
+                >
+                  Search
+                </button>
+              </div>
             </div>
 
-            {/* Content Area */}
+            {/* Scrollable Content Area */}
             <div id="drawer-content-scroll" className="flex-1 overflow-y-auto px-8 py-8 flex flex-col justify-between">
               <div>
                 <AnimatePresence mode="wait">
-                  {/* SHOP VIEW */}
+                  {/* SHOP VIEW (Title Case list exactly matching mockup) */}
                   {activeTab === 'shop' && (
                     <motion.div
                       key="shop-view"
@@ -130,78 +164,66 @@ export function NavigationDrawer({
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -10 }}
                       transition={{ duration: 0.25 }}
-                      className="flex flex-col space-y-4 text-left"
+                      className="flex flex-col space-y-6 text-left"
                     >
                       <button
-                        id="shop-item-t-bars"
                         onClick={() => {
-                          onSelectCategoryAndPage('all');
-                          setSearchQuery('T-Bar');
-                          if (onExecuteSearchKeywords) onExecuteSearchKeywords('T-Bar');
+                          onSelectCategoryAndPage('rings');
                           onClose();
                         }}
-                        className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
+                        className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
                         T-Bars
                       </button>
 
                       <button
-                        id="shop-item-most-popular"
                         onClick={() => {
                           onSelectCategoryAndPage('featured');
                           onClose();
                         }}
-                        className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
+                        className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
                         Most Popular
                       </button>
 
                       <button
-                        id="shop-item-new-collection"
                         onClick={() => {
                           onSelectCategoryAndPage('new-arrival');
                           onClose();
                         }}
-                        className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
+                        className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
                         New Collection
                       </button>
 
                       <button
-                        id="shop-item-jewelry"
                         onClick={() => {
                           onSelectCategoryAndPage('all');
-                          setSearchQuery('earrings');
-                          if (onExecuteSearchKeywords) onExecuteSearchKeywords('earrings');
                           onClose();
                         }}
-                        className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
+                        className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
                         Jewelry
                       </button>
 
                       <button
-                        id="shop-item-high-jewelry"
                         onClick={() => {
-                          onSelectCategoryAndPage('all');
-                          setSearchQuery('Gold');
-                          if (onExecuteSearchKeywords) onExecuteSearchKeywords('Gold');
+                          onSelectCategoryAndPage('earrings');
                           onClose();
                         }}
-                        className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
+                        className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
                         High Jewelry
                       </button>
 
                       <button
-                        id="shop-item-favorites"
                         onClick={() => {
                           onSelectCategoryAndPage('featured');
                           onClose();
                         }}
-                        className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
+                        className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
-                        Aora’s Favourites
+                        Aora's Favourites
                       </button>
                     </motion.div>
                   )}
@@ -214,37 +236,34 @@ export function NavigationDrawer({
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -10 }}
                       transition={{ duration: 0.25 }}
-                      className="flex flex-col space-y-4 text-left"
+                      className="flex flex-col space-y-6 text-left"
                     >
                       <button
-                        id="about-meet-aora"
                         onClick={() => {
                           if (onOpenMeetModal) onOpenMeetModal();
                           onClose();
                         }}
-                        className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
+                        className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
                         Meet Aora
                       </button>
 
                       <button
-                        id="about-brand-story"
                         onClick={() => {
                           if (onOpenMeetModal) onOpenMeetModal();
                           onClose();
                         }}
-                        className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
+                        className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
                         About Us
                       </button>
 
                       <button
-                        id="about-our-store"
                         onClick={() => {
                           if (onOpenStoreModal) onOpenStoreModal();
                           onClose();
                         }}
-                        className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
+                        className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
                         Our Store
                       </button>
@@ -263,7 +282,7 @@ export function NavigationDrawer({
                     >
                       {/* Search Bar Input */}
                       <div className="relative border-b border-neutral-100/80 focus-within:border-neutral-900 transition-colors py-2 flex items-center">
-                        <Search className="w-3.5 h-3.5 text-neutral-400 mr-2.5" />
+                        <Search className="w-3.5 h-3.5 text-neutral-450 mr-2.5" />
                         <input
                           id="drawer-search-input"
                           ref={searchInputRef}
@@ -277,7 +296,7 @@ export function NavigationDrawer({
                           <button
                             id="search-clear-btn"
                             onClick={() => setSearchQuery('')}
-                            className="p-1 text-neutral-400 hover:text-black hover:bg-neutral-50 rounded text-[9px] font-sans tracking-widest uppercase transition-colors"
+                            className="p-1 text-neutral-450 hover:text-black hover:bg-neutral-50 rounded-none text-[9px] font-sans tracking-widest uppercase transition-colors"
                           >
                             CLEAR
                           </button>
@@ -292,30 +311,27 @@ export function NavigationDrawer({
                           </h3>
                           <div className="flex flex-col space-y-3.5">
                             <button
-                              id="trending-canvas"
-                              onClick={() => handleTrendingClick('Blouse')}
+                              onClick={() => handleTrendingClick('Huggies')}
                               className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer"
                             >
-                              Canvas
+                              Huggies
                             </button>
                             <button
-                              id="trending-the-flick"
-                              onClick={() => handleTrendingClick('Earrings')}
+                              onClick={() => handleTrendingClick('Climber')}
                               className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer"
                             >
-                              The Flick
+                              Climber
                             </button>
                             <button
-                              id="trending-plumptious"
-                              onClick={() => handleTrendingClick('Velvet')}
+                              onClick={() => handleTrendingClick('Pavé')}
                               className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer"
                             >
-                              Plumptious
+                              Pavé
                             </button>
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-3.5 pt-1 max-h-[60vh] overflow-y-auto">
+                        <div className="space-y-3.5 pt-1 max-h-[50vh] overflow-y-auto">
                           <div className="flex justify-between items-center text-[10px] font-sans tracking-widest text-[#B58A3D] font-bold uppercase pl-0.5">
                             <span>COUTURE ARCHIVE MATCHES</span>
                             <span>{searchResults.length} FOUND</span>
@@ -328,7 +344,7 @@ export function NavigationDrawer({
                                 No allocations found
                               </p>
                               <p className="text-[11.5px] font-light mt-1 max-w-[200px] mx-auto text-neutral-500">
-                                Try searching for "Silk", "Blouse", "Gold", or "Trouser".
+                                Try searching for "Huggies", "Ring", "Climber", or "Ear Cuff".
                               </p>
                             </div>
                           ) : (
@@ -354,9 +370,9 @@ export function NavigationDrawer({
                                   <div className="flex-1 flex flex-col justify-between py-0.5 min-w-0">
                                     <div className="text-left space-y-0.5">
                                       <h4 className="text-[12px] font-sans font-medium tracking-wide text-neutral-950 uppercase truncate group-hover:text-[#B58A3D] transition-colors">{product.name}</h4>
-                                      <span className="text-[11px] font-sans text-neutral-500 block font-light">${product.price}</span>
+                                      <span className="text-[11px] font-sans text-neutral-500 block font-light">{formatINR(product.price)}</span>
                                     </div>
-                                    <span className="text-[10.5px] font-sans font-medium text-neutral-405 group-hover:text-neutral-800 uppercase tracking-wider flex items-center gap-1 mt-1 transition-colors">
+                                    <span className="text-[10.5px] font-sans font-medium text-neutral-400 group-hover:text-neutral-800 uppercase tracking-wider flex items-center gap-1 mt-1 transition-colors">
                                       View Details <ChevronRight className="w-3 h-3 stroke-[1.5]" />
                                     </span>
                                   </div>
@@ -371,16 +387,40 @@ export function NavigationDrawer({
                 </AnimatePresence>
               </div>
 
-              {/* Bottom Subtle Brand Footer Details inside Drawer */}
-              <div id="drawer-brand-footnote" className="pt-6 border-t border-neutral-100 flex flex-col items-start space-y-1 mt-auto">
+              {/* Bottom Subtle Brand Footnote (fallback/brand credit) */}
+              <div id="drawer-brand-footnote" className="pt-6 border-t border-neutral-105/30 flex flex-col items-start space-y-1 mt-8">
                 <span className="font-display text-sm tracking-[0.25em] uppercase text-neutral-900 font-normal">
                   AORA
                 </span>
                 <span className="text-[8px] font-mono text-neutral-400 uppercase tracking-widest">
-                  Fine Couture Atelier • EST. 2026
+                  Fine Jewelry Atelier • EST. 2026
                 </span>
               </div>
             </div>
+
+            {/* Pinned Drawer Footer (Account on bottom-left, Contact Us on bottom-right) */}
+            <div className="shrink-0 px-8 py-5 border-t border-neutral-100 flex justify-between items-center bg-white text-[13px] sm:text-[14px] font-sans text-neutral-800 font-medium tracking-wide select-none">
+              <button
+                onClick={() => {
+                  if (onOpenAccount) onOpenAccount();
+                  onClose();
+                }}
+                className="hover:text-neutral-950 transition cursor-pointer focus:outline-none"
+              >
+                Account
+              </button>
+
+              <button
+                onClick={() => {
+                  if (onOpenContact) onOpenContact();
+                  onClose();
+                }}
+                className="hover:text-neutral-950 transition cursor-pointer focus:outline-none"
+              >
+                Contact Us
+              </button>
+            </div>
+
           </motion.div>
         </>
       )}

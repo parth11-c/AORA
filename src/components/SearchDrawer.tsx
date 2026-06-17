@@ -54,7 +54,7 @@ export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerP
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
             className="fixed left-0 top-0 bottom-0 w-full sm:max-w-md bg-[#FAF9F6] text-black z-50 shadow-2xl flex flex-col pointer-events-auto border-r border-neutral-200"
           >
-            {/* Header */}
+             {/* Header */}
             <div className="px-6 py-5 border-b border-neutral-200 flex items-center justify-between bg-white">
               <div className="flex items-center gap-2.5 text-left">
                 <Search className="w-5 h-5 text-neutral-800" />
@@ -64,7 +64,7 @@ export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerP
               </div>
               <button 
                 onClick={onClose}
-                className="p-1 px-3 py-1 bg-neutral-100 hover:bg-neutral-950 hover:text-white rounded text-[10px] uppercase font-mono tracking-widest transition"
+                className="p-1 px-3 py-1 bg-neutral-100 hover:bg-neutral-950 hover:text-white rounded-none text-[10px] uppercase font-mono tracking-widest transition"
                 aria-label="Close Search"
               >
                 CLOSE
@@ -87,7 +87,7 @@ export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerP
                 {query && (
                   <button 
                     onClick={() => setQuery('')}
-                    className="p-1 text-neutral-400 hover:text-black hover:bg-neutral-100 rounded text-[9px] font-mono"
+                    className="p-1 text-neutral-400 hover:text-black hover:bg-neutral-100 rounded-none text-[9px] font-mono"
                   >
                     CLEAR
                   </button>
@@ -100,11 +100,11 @@ export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerP
                   POPULAR COLLECTION LINKS
                 </h3>
                 <div className="flex flex-wrap gap-2 text-[10px] uppercase tracking-wider font-sans font-medium">
-                  {['Silk', 'Coat', 'Gold', 'Women', 'Men', 'Bracelet', 'Blouse'].map((tag) => (
+                  {['Silk', 'Coat', 'Linen', 'Women', 'Men', 'Blazer', 'Blouse'].map((tag) => (
                     <button
-                      key={tag}
-                      onClick={() => handleQuickSearch(tag)}
-                      className={`px-3 py-1.5 border transition cursor-pointer ${
+                       key={tag}
+                       onClick={() => handleQuickSearch(tag)}
+                       className={`px-3 py-1.5 border transition cursor-pointer rounded-none ${
                         query.toLowerCase() === tag.toLowerCase() 
                           ? 'bg-neutral-950 text-white border-neutral-950' 
                           : 'bg-white border-neutral-200 text-neutral-700 hover:border-neutral-900'
@@ -140,7 +140,7 @@ export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerP
                         <p className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest">
                           NO COUTURE ALLOCATIONS RETRIEVED
                         </p>
-                        <p className="text-[11px] text-neutral-500 font-light max-w-xs mx-auto">
+                        <p className="text-[11px] text-neutral-505 font-light max-w-xs mx-auto">
                           Double-check spelling or seek general terms like "silk" or "gold" or "men".
                         </p>
                       </div>
@@ -153,9 +153,9 @@ export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerP
                               onSelectProduct(product);
                               onClose();
                             }}
-                            className="flex gap-4 p-3 bg-white border border-neutral-100 rounded cursor-pointer hover:border-[#B58A3D] hover:shadow-xs transition duration-300 group"
+                            className="flex gap-4 p-3 bg-white border border-neutral-100 rounded-none cursor-pointer hover:border-[#B58A3D] hover:shadow-xs transition duration-300 group"
                           >
-                            <div className="w-14 h-18 bg-neutral-100 overflow-hidden rounded flex-shrink-0">
+                            <div className="w-14 h-18 bg-neutral-100 overflow-hidden rounded-none flex-shrink-0">
                               <img 
                                 src={product.image} 
                                 alt={product.name} 
@@ -168,7 +168,7 @@ export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerP
                                 <h4 className="text-[11px] font-sans font-bold uppercase tracking-wider text-neutral-800 line-clamp-1 group-hover:text-[#B58A3D] transition">
                                   {product.name}
                                 </h4>
-                                <span className="text-[10px] font-mono text-neutral-500 block">${product.price}</span>
+                                <span className="text-[10px] font-mono text-neutral-505 block">${product.price}</span>
                               </div>
                               <span className="text-[9px] font-sans font-semibold text-neutral-400 uppercase tracking-widest flex items-center gap-1 group-hover:text-black transition">
                                 INSPECT DESIGN <ChevronRight className="w-2.5 h-2.5" />

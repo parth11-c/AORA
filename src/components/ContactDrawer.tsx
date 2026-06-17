@@ -104,7 +104,7 @@ export function ContactDrawer({ isOpen, onClose, user }: ContactDrawerProps) {
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="p-5 border border-emerald-100 bg-emerald-50/50 rounded-sm text-left space-y-2 mt-2"
+                    className="p-5 border border-emerald-100 bg-emerald-50/50 rounded-none text-left space-y-2 mt-2"
                   >
                     <div className="flex items-center gap-2 text-emerald-800 font-semibold text-xs uppercase tracking-wider">
                       <Check className="w-4 h-4" />
@@ -138,7 +138,7 @@ export function ContactDrawer({ isOpen, onClose, user }: ContactDrawerProps) {
                     initial={{ opacity: 0, y: -8 }}
                     animate={{ opacity: 1, y: 0 }}
                     onSubmit={handleSubmitInquiry} 
-                    className="space-y-4 border border-neutral-100 p-5 bg-neutral-50/40 rounded-sm text-left"
+                    className="space-y-4 border border-neutral-100 p-5 bg-neutral-50/40 rounded-none text-left"
                   >
                     {/* Inquiry Type Dropdown */}
                     <div className="space-y-1">
@@ -148,10 +148,10 @@ export function ContactDrawer({ isOpen, onClose, user }: ContactDrawerProps) {
                       <select
                         value={inquiryType}
                         onChange={(e) => setInquiryType(e.target.value)}
-                        className="w-full bg-white border border-neutral-200 rounded-xs px-2.5 py-2 text-xs text-neutral-900 focus:outline-none tracking-wide font-sans focus:border-black transition-colors"
+                        className="w-full bg-white border border-neutral-200 rounded-none px-2.5 py-2 text-xs text-neutral-900 focus:outline-none tracking-wide font-sans focus:border-black transition-colors"
                       >
                         <option value="Bespoke Styling">Bespoke Fitting & Styling</option>
-                        <option value="Gold & Diamonds">Gold Vermeil & Diamonds</option>
+                        <option value="Material & Fabrics">Material & Fabrics Inquiry</option>
                         <option value="Special Commission">Special Couture commission</option>
                         <option value="Atelier Orders">Atelier App & Orders</option>
                       </select>
@@ -168,7 +168,7 @@ export function ContactDrawer({ isOpen, onClose, user }: ContactDrawerProps) {
                         placeholder="Your name"
                         value={formData.name}
                         onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                        className="w-full bg-white border border-neutral-200 rounded-xs px-2.5 py-2 text-xs text-neutral-900 focus:outline-none tracking-wide font-sans focus:border-black transition-colors"
+                        className="w-full bg-white border border-neutral-200 rounded-none px-2.5 py-2 text-xs text-neutral-900 focus:outline-none tracking-wide font-sans focus:border-black transition-colors"
                       />
                     </div>
 
@@ -183,7 +183,7 @@ export function ContactDrawer({ isOpen, onClose, user }: ContactDrawerProps) {
                         placeholder="Enter email address"
                         value={formData.email}
                         onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                        className="w-full bg-white border border-neutral-200 rounded-xs px-2.5 py-2 text-xs text-neutral-900 focus:outline-none tracking-wide font-sans focus:border-black transition-colors"
+                        className="w-full bg-white border border-neutral-200 rounded-none px-2.5 py-2 text-xs text-neutral-900 focus:outline-none tracking-wide font-sans focus:border-black transition-colors"
                       />
                     </div>
 
@@ -198,7 +198,7 @@ export function ContactDrawer({ isOpen, onClose, user }: ContactDrawerProps) {
                         placeholder="Please detail your style advice, sizing, or product inquiry..."
                         value={formData.message}
                         onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
-                        className="w-full bg-white border border-neutral-200 rounded-xs px-2.5 py-2 text-xs text-neutral-900 focus:outline-none tracking-wide font-sans focus:border-black transition-colors resize-none mb-1"
+                        className="w-full bg-white border border-neutral-200 rounded-none px-2.5 py-2 text-xs text-neutral-900 focus:outline-none tracking-wide font-sans focus:border-black transition-colors resize-none mb-1"
                       />
                     </div>
 
