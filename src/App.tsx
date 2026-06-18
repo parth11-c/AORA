@@ -409,7 +409,7 @@ export default function App() {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.2, ease: "easeOut" }}
-            className="flex flex-col items-center"
+            className="flex flex-col items-center translate-y-10 md:translate-y-20 lg:translate-y-28"
           >
             <div className="flex flex-col sm:flex-row items-center gap-4">
               <button
