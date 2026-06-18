@@ -29,6 +29,7 @@ import { GetTheFitAssistant } from './components/GetTheFitAssistant';
 import { AccountView } from './components/AccountView';
 import { NavigationDrawer } from './components/NavigationDrawer';
 import { ContactDrawer } from './components/ContactDrawer';
+import { FilterDrawer } from './components/FilterDrawer';
 
 const formatINR = (price: number) => {
   return '₹ ' + new Intl.NumberFormat('en-IN').format(price);
@@ -59,6 +60,15 @@ function ProductAccordion({ title, children }: { title: string; children: React.
 export default function App() {
   // Navigation & Filter states
   const [activeCategory, setActiveCategory] = useState<'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival'>('all');
+  const [activeSort, setActiveSort] = useState<string>('featured');
+  const [activeAvailability, setActiveAvailability] = useState<string[]>([]);
+
+  // Staging states for FilterDrawer
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [stagedSort, setStagedSort] = useState<string>('featured');
+  const [stagedAvailability, setStagedAvailability] = useState<string[]>([]);
+  const [stagedCategory, setStagedCategory] = useState<string>('all');
+
   const [viewMode, setViewMode] = useState<'home' | 'collection' | 'account' | 'info' | 'product'>('collection');
   const [gridCols, setGridCols] = useState<4 | 2>(4);
   const [infoSubPage, setInfoSubPage] = useState<'story' | 'store' | 'shipping' | 'terms' | 'returns' | 'privacy'>('story');
@@ -237,20 +247,85 @@ export default function App() {
   };
 
   const handleToggleWishlist = (product: Product) => {
-    setWishlist(prev => {
-      const exists = prev.some(item => item.id === product.id);
-      if (exists) {
-        return prev.filter(item => item.id !== product.id);
-      }
+    const exists = wishlist.some(item => item.id === product.id);
+    if (exists) {
+      setWishlist(prev => prev.filter(item => item.id !== product.id));
+    } else {
       triggerWishlistToast(product);
-      return [...prev, product];
-    });
+      setWishlist(prev => [...prev, product]);
+    }
   };
 
-  // Filter products list depending on selected category
-  const filteredProducts = activeCategory === 'all'
-    ? PRODUCTS
-    : PRODUCTS.filter(p => p.category === activeCategory);
+  // Filter and sort helper function
+  const getFilteredAndSortedProducts = (category: string, availability: string[], sort: string) => {
+    let list = category === 'all'
+      ? PRODUCTS
+      : PRODUCTS.filter(p => p.category === category);
+
+    if (availability.length > 0) {
+      list = list.filter(p => {
+        // Mock stock: IDs ending in '3' or '7' are out-of-stock (about 20%)
+        const isProductInStock = !p.id.endsWith('3') && !p.id.endsWith('7');
+        if (availability.includes('in-stock') && !availability.includes('out-of-stock')) {
+          return isProductInStock;
+        }
+        if (availability.includes('out-of-stock') && !availability.includes('in-stock')) {
+          return !isProductInStock;
+        }
+        return true;
+      });
+    }
+
+    const sorted = [...list];
+    if (sort === 'featured') {
+      sorted.sort((a, b) => {
+        if (a.isBestseller && !b.isBestseller) return -1;
+        if (!a.isBestseller && b.isBestseller) return 1;
+        return 0;
+      });
+    } else if (sort === 'relevant') {
+      sorted.sort((a, b) => b.rating - a.rating);
+    } else if (sort === 'bestselling') {
+      sorted.sort((a, b) => (b.isBestseller ? 1 : 0) - (a.isBestseller ? 1 : 0));
+    } else if (sort === 'title-ascending') {
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sort === 'title-descending') {
+      sorted.sort((a, b) => b.name.localeCompare(a.name));
+    } else if (sort === 'price-ascending') {
+      sorted.sort((a, b) => a.price - b.price);
+    } else if (sort === 'price-descending') {
+      sorted.sort((a, b) => b.price - a.price);
+    } else if (sort === 'date-ascending') {
+      sorted.sort((a, b) => a.id.localeCompare(b.id));
+    } else if (sort === 'date-descending') {
+      sorted.sort((a, b) => b.id.localeCompare(a.id));
+    }
+
+    return sorted;
+  };
+
+  const handleOpenFilterDrawer = () => {
+    setStagedSort(activeSort);
+    setStagedAvailability(activeAvailability);
+    setStagedCategory(activeCategory);
+    setIsFilterOpen(true);
+  };
+
+  const handleApplyFilters = () => {
+    setActiveSort(stagedSort);
+    setActiveAvailability(stagedAvailability);
+    setActiveCategory(stagedCategory as any);
+    setIsFilterOpen(false);
+  };
+
+  const handleClearAllFilters = () => {
+    setStagedSort('featured');
+    setStagedAvailability([]);
+    setStagedCategory('all');
+  };
+
+  const filteredProducts = getFilteredAndSortedProducts(activeCategory, activeAvailability, activeSort);
+  const stagedFilteredCount = getFilteredAndSortedProducts(stagedCategory, stagedAvailability, stagedSort).length;
 
   // New Arrivals products specifically for top section list
   const newArrivals = PRODUCTS.filter(p => p.category === 'new-arrival').slice(0, 3);
@@ -309,7 +384,7 @@ export default function App() {
       {viewMode === 'home' && (
         <>
           {/* ULTRA-MODERN SEAMLESS CINEMATIC VIDEO HERO SECTION (Replicates target layout identically) */}
-          <section ref={coreHeroRef} className="w-full h-screen relative bg-black overflow-hidden flex flex-col justify-between">
+          <section ref={coreHeroRef} className="w-full h-screen relative bg-black overflow-hidden">
         
         {/* Background Looping Video */}
         <div className="absolute inset-0 z-0 select-none">
@@ -328,21 +403,41 @@ export default function App() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/35" />
         </div>
 
-        {/* Top Spacer for floating header clearance */}
-        <div className="h-24"></div>
-
-        {/* Bottom indicator replicates target mockup `< T-BARS >` identically */}
-        <div className="w-full py-8 text-center z-10 select-none">
+        {/* Centered Collection Branding Hero Title & CTA Button */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center z-10 text-center select-none px-6">
           <motion.div
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 0.8, y: 0 }}
-            transition={{ delay: 1, duration: 1 }}
-            className="inline-flex items-center gap-3 text-[10px] font-sans font-semibold tracking-[0.35em] text-white/95 uppercase hover:opacity-100 transition duration-300 cursor-pointer"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1.2, ease: "easeOut" }}
+            className="flex flex-col items-center"
+          >
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              <button
+                onClick={handleScrollToCatalog}
+                className="w-64 whitespace-nowrap px-6 py-3 flex items-center justify-center text-center border border-white/30 text-white font-sans text-[11px] sm:text-[12px] font-medium uppercase tracking-[0.2em] indent-[0.2em] rounded-none hover:bg-white hover:text-neutral-950 hover:border-white transition-all duration-350 ease-in-out cursor-pointer shadow-xs active:scale-98"
+              >
+                Explore Collection
+              </button>
+              <button
+                onClick={() => handleSelectCategory('featured')}
+                className="w-64 whitespace-nowrap px-6 py-3 flex items-center justify-center text-center border border-white/30 text-white font-sans text-[11px] sm:text-[12px] font-medium uppercase tracking-[0.2em] indent-[0.2em] rounded-none hover:bg-white hover:text-neutral-950 hover:border-white transition-all duration-350 ease-in-out cursor-pointer shadow-xs active:scale-98"
+              >
+                Best Sellers
+              </button>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Bottom indicator (Scroll down trigger helper) */}
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 text-center select-none">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 0.5 }}
+            transition={{ delay: 1.5, duration: 1 }}
+            className="text-white/40 text-[11px] tracking-widest uppercase cursor-pointer hover:text-white transition duration-300"
             onClick={handleScrollToCatalog}
           >
-            <ChevronLeft className="w-3.5 h-3.5 text-white/70 hover:scale-110" />
-            <span className="border-b border-white pb-0.5 font-bold">T-BARS</span>
-            <ChevronRight className="w-3.5 h-3.5 text-white/70 hover:scale-110" />
+            <span className="animate-bounce block text-xs">↓</span>
           </motion.div>
         </div>
       </section>
@@ -368,10 +463,10 @@ export default function App() {
                 Two
               </button>
             </div>
-            <div>
+             <div>
               <button 
                 className="cursor-pointer hover:text-neutral-900 transition"
-                onClick={() => alert("Filters applied.")}
+                onClick={handleOpenFilterDrawer}
               >
                 Filter & Sort
               </button>
@@ -544,7 +639,7 @@ export default function App() {
                       handleAddToCart(selectedProduct, 'One Size', '18K Yellow Gold');
                       setIsCartOpen(true);
                     }}
-                    className="w-full bg-black hover:bg-neutral-900 text-white py-3.5 text-[11px] font-sans font-bold tracking-[0.2em] uppercase transition cursor-pointer"
+                    className="w-full bg-black hover:bg-neutral-900 text-white py-3.5 flex items-center justify-center text-center text-[11px] font-sans font-bold tracking-[0.2em] indent-[0.2em] uppercase transition cursor-pointer"
                   >
                     ADD TO CART
                   </button>
@@ -553,7 +648,7 @@ export default function App() {
                     onClick={() => {
                       alert(`Enquiry for ${selectedProduct.name} has been initiated.`);
                     }}
-                    className="w-full bg-white hover:bg-neutral-50 text-black border border-black py-3.5 text-[11px] font-sans font-bold tracking-[0.2em] uppercase transition cursor-pointer"
+                    className="w-full bg-white hover:bg-neutral-50 text-black border border-black py-3.5 flex items-center justify-center text-center text-[11px] font-sans font-bold tracking-[0.2em] indent-[0.2em] uppercase transition cursor-pointer"
                   >
                     ENQUIRE
                   </button>
@@ -636,6 +731,11 @@ export default function App() {
             onOpenWishlist={() => setIsWishlistOpen(true)}
             cartCount={cartItems.reduce((acc, curr) => acc + curr.quantity, 0)}
             onOpenCart={() => setIsCartOpen(true)}
+            onSelectProduct={(product) => {
+              setSelectedProduct(product);
+              setViewMode('product');
+              window.scrollTo({ top: 0, behavior: 'instant' });
+            }}
           />
         </div>
       )}
@@ -1205,6 +1305,21 @@ export default function App() {
         user={user}
       />
 
+      {/* Filter and Sort Right-Side Drawer */}
+      <FilterDrawer 
+        isOpen={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        selectedSort={stagedSort}
+        onSelectSort={setStagedSort}
+        selectedAvailability={stagedAvailability}
+        onUpdateAvailability={setStagedAvailability}
+        selectedCategory={stagedCategory}
+        onSelectCategory={setStagedCategory}
+        totalFilteredCount={stagedFilteredCount}
+        onClearAll={handleClearAllFilters}
+        onApply={handleApplyFilters}
+      />
+
       {/* Wishlist Drawer Panel */}
       <AnimatePresence>
         {isWishlistOpen && (
@@ -1256,7 +1371,9 @@ export default function App() {
                       className="flex gap-4 p-3 bg-white border border-neutral-100/80 hover:border-neutral-400/60 transition duration-300 cursor-pointer flex-shrink-0"
                       onClick={() => {
                         setSelectedProduct(p);
+                        setViewMode('product');
                         setIsWishlistOpen(false);
+                        window.scrollTo({ top: 0, behavior: 'instant' });
                       }}
                     >
                       <div className="w-14 h-18 bg-neutral-50 overflow-hidden border border-neutral-100/50">
@@ -1356,7 +1473,11 @@ export default function App() {
         activeTab={navDrawerTab}
         setActiveTab={setNavDrawerTab}
         onSelectCategoryAndPage={handleSelectCategoryAndPage}
-        onSelectProduct={(product) => setSelectedProduct(product)}
+        onSelectProduct={(product) => {
+          setSelectedProduct(product);
+          setViewMode('product');
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }}
         onOpenStoreModal={() => handleOpenInfoPage('store')}
         onOpenMeetModal={() => handleOpenInfoPage('story')}
         user={user}

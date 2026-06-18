@@ -51,7 +51,7 @@ export function Navigation({
 
   return (
     <div 
-      className={`fixed top-0 left-0 right-0 h-20 md:h-[84px] z-[60] transition-all duration-300 pointer-events-none ${
+      className={`fixed top-0 left-0 right-0 h-20 md:h-[84px] z-50 md:z-[60] transition-all duration-300 pointer-events-none ${
         isDarkHeader 
           ? 'bg-gradient-to-b from-black/55 via-black/20 to-transparent border-0 shadow-none' 
           : 'bg-white border-b border-neutral-100 shadow-xs'

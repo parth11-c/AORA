@@ -17,7 +17,7 @@ import {
   Lock,
   User
 } from 'lucide-react';
-import { Product } from '../data';
+import { Product, PRODUCTS } from '../data';
 
 interface UserProfile {
   name: string;
@@ -33,6 +33,7 @@ interface AccountViewProps {
   onOpenWishlist: () => void;
   cartCount: number;
   onOpenCart: () => void;
+  onSelectProduct?: (product: Product) => void;
 }
 
 type TabType = 'dashboard' | 'history' | 'addresses' | 'contact';
@@ -45,7 +46,8 @@ export function AccountView({
   wishlist,
   onOpenWishlist,
   cartCount,
-  onOpenCart
+  onOpenCart,
+  onSelectProduct
 }: AccountViewProps) {
   const [currentForm, setCurrentForm] = useState<'login' | 'signup' | 'forgot'>('login');
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
@@ -326,10 +328,10 @@ export function AccountView({
                         </div>
                       </div>
 
-                      <button
+                       <button
                         type="submit"
                         disabled={isLoading}
-                        className="w-full py-4 bg-neutral-950 text-white font-sans text-[11px] font-bold tracking-[0.25em] uppercase hover:bg-neutral-850 transition-colors cursor-pointer disabled:opacity-50"
+                        className="w-full py-4 bg-neutral-950 text-white font-sans text-[11px] font-bold tracking-[0.25em] indent-[0.25em] flex items-center justify-center text-center uppercase hover:bg-neutral-850 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {isLoading ? 'SIGNING IN...' : 'LOG IN'}
                       </button>
@@ -348,7 +350,7 @@ export function AccountView({
                             setErrors(null);
                             setCurrentForm('signup');
                           }}
-                          className="w-full py-3.5 bg-transparent border border-neutral-900 hover:bg-neutral-950 hover:text-white text-neutral-900 font-sans text-[11px] font-bold tracking-[0.2em] uppercase transition duration-300 cursor-pointer"
+                          className="w-full py-3.5 bg-transparent border border-neutral-900 hover:bg-neutral-950 hover:text-white text-neutral-900 font-sans text-[11px] font-bold tracking-[0.2em] indent-[0.2em] flex items-center justify-center text-center uppercase transition duration-300 cursor-pointer"
                         >
                           CREATE AN ACCOUNT
                         </button>
@@ -442,7 +444,7 @@ export function AccountView({
                       <button
                         type="submit"
                         disabled={isLoading}
-                        className="w-full py-4 mt-2 bg-neutral-950 text-white font-sans text-[11px] font-bold tracking-[0.25em] uppercase hover:bg-neutral-850 transition-colors cursor-pointer disabled:opacity-50"
+                        className="w-full py-4 mt-2 bg-neutral-950 text-white font-sans text-[11px] font-bold tracking-[0.25em] indent-[0.25em] flex items-center justify-center text-center uppercase hover:bg-neutral-850 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {isLoading ? 'CREATING SPECIFICATION...' : 'CREATE ACCOUNT'}
                       </button>
@@ -521,7 +523,7 @@ export function AccountView({
                           <button
                             type="submit"
                             disabled={isLoading}
-                            className="w-full py-4 bg-neutral-950 text-white font-sans text-[11px] font-bold tracking-[0.25em] uppercase hover:bg-neutral-850 transition-colors cursor-pointer disabled:opacity-50"
+                            className="w-full py-4 bg-neutral-950 text-white font-sans text-[11px] font-bold tracking-[0.25em] indent-[0.25em] flex items-center justify-center text-center uppercase hover:bg-neutral-850 transition-colors cursor-pointer disabled:opacity-50"
                           >
                             {isLoading ? 'TRANSMITTING COORD...' : 'RESET PASSWORD'}
                           </button>
@@ -686,7 +688,16 @@ export function AccountView({
                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                               <div className="space-y-4 flex-1">
                                 {order.items.map((item, idx) => (
-                                  <div key={idx} className="flex items-center gap-4">
+                                  <div 
+                                    key={idx} 
+                                    className="flex items-center gap-4 cursor-pointer hover:opacity-80 transition duration-200"
+                                    onClick={() => {
+                                      const prod = PRODUCTS.find(p => p.name.toUpperCase() === item.name.toUpperCase());
+                                      if (prod && onSelectProduct) {
+                                        onSelectProduct(prod);
+                                      }
+                                    }}
+                                  >
                                     <div className="w-16 h-20 bg-neutral-50 border border-neutral-250 overflow-hidden flex-shrink-0">
                                       <img 
                                         src={item.image} 

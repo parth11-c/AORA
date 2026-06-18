@@ -103,7 +103,7 @@ export function NavigationDrawer({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/35 backdrop-blur-[2px] z-50 pointer-events-auto"
+            className="fixed inset-0 bg-black/35 backdrop-blur-[2px] z-[55] md:z-50 pointer-events-auto"
           />
 
           {/* Left Side Drawer */}
@@ -112,7 +112,7 @@ export function NavigationDrawer({
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 220 }}
-            className="fixed left-0 top-0 bottom-0 w-full sm:max-w-md bg-white text-neutral-900 z-50 shadow-2xl flex flex-col pointer-events-auto border-r border-[#ecebeb]"
+            className="fixed left-0 top-0 bottom-0 w-[80vw] sm:max-w-md bg-white text-neutral-900 z-[55] md:z-50 shadow-2xl flex flex-col pointer-events-auto border-r border-[#ecebeb]"
           >
             {/* Drawer Header (Tabs on left, close on right) */}
             <div className="h-20 md:h-[84px] px-6 sm:px-8 flex items-center justify-between relative shrink-0 border-b border-neutral-100/50">
