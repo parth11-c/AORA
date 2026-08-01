@@ -70,13 +70,13 @@ export function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
               {/* Editorial Statement */}
               <div className="space-y-4 font-serif leading-relaxed text-sm text-neutral-600 italic">
                 <p>
-                  Established with a rigor for structural purity and raw precious metals, <strong className="font-sans not-italic font-semibold text-neutral-900 tracking-wider">AORA</strong> represents the intersection of luxury architectural jewelry and geometric metalsmithing.
+                  Established with a rigor for structural purity and raw materials, <strong className="font-sans not-italic font-semibold text-neutral-900 tracking-wider">AOROS</strong> represents the intersection of luxury architectural clothing and geometric tailoring.
                 </p>
                 <p>
-                  Every piece in our jewelry collections is engineered and handcrafted in micro-allocations within our private studio chambers. By doing so, we bypass the mass-production cycle entirely, ensuring that both precious metal density and gemstone settings are pristine and singular.
+                  Every piece in our couture collections is engineered and handcrafted in micro-allocations within our private studio chambers. By doing so, we bypass the mass-production cycle entirely, ensuring that both fabric density and stitching lines are pristine and singular.
                 </p>
                 <p>
-                  Our digital styling modules and interactive sizers extend tactile bespoke services worldwide, ensuring that each jewelry commission fits precisely in custom alignments.
+                  Our digital styling modules and interactive sizers extend tactile bespoke services worldwide, ensuring that each clothing commission fits precisely in custom alignments.
                 </p>
               </div>
 
@@ -129,7 +129,7 @@ export function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
             {/* Footer Brand Credentials */}
             <div className="p-6 border-t border-neutral-200 bg-white flex flex-col items-center text-center space-y-1.5 selection:bg-neutral-800 selection:text-white pb-8">
               <span className="font-display text-lg tracking-[0.25em] uppercase text-neutral-900 leading-tight">
-                AORA
+                AOROS
               </span>
               <div className="text-[8px] font-mono text-neutral-405 uppercase tracking-[0.15em] flex gap-2">
                 <span>EST. 2026</span>

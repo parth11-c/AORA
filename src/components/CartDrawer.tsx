@@ -27,6 +27,7 @@ interface CartDrawerProps {
   onUpdateQuantity: (cartItemId: string, delta: number) => void;
   onRemoveItem: (cartItemId: string) => void;
   onClearCart: () => void;
+  onCheckout: () => void;
 }
 
 export function CartDrawer({
@@ -35,7 +36,8 @@ export function CartDrawer({
   cartItems,
   onUpdateQuantity,
   onRemoveItem,
-  onClearCart
+  onClearCart,
+  onCheckout
 }: CartDrawerProps) {
   const [promoCode, setPromoCode] = useState('');
   const [promoApplied, setPromoApplied] = useState(false);
@@ -63,13 +65,8 @@ export function CartDrawer({
     setIsCheckingOut(true);
     setTimeout(() => {
       setIsCheckingOut(false);
-      setCheckoutComplete(true);
-      setTimeout(() => {
-        onClearCart();
-        setCheckoutComplete(false);
-        onClose();
-      }, 3500);
-    }, 2000);
+      onCheckout();
+    }, 800);
   };
 
   const freeShippingThreshold = 200;
@@ -124,7 +121,7 @@ export function CartDrawer({
                   ORDER COMPLETED
                 </h3>
                 <p className="text-[12.5px] font-sans text-neutral-500 max-w-xs leading-relaxed mb-6 font-light">
-                  Thank you for shopping at AORA. Your order details and billing invoice have been processed.
+                  Thank you for shopping at AOROS. Your order details and billing invoice have been processed.
                 </p>
               </div>
             ) : (

@@ -24,12 +24,28 @@ import {
 import { PRODUCTS, MODEL_FITS, Product, ModelFit } from './data';
 import { Navigation } from './components/Navigation';
 import { CartDrawer, CartItem } from './components/CartDrawer';
+import { CheckoutView } from './components/CheckoutView';
 
 import { GetTheFitAssistant } from './components/GetTheFitAssistant';
 import { AccountView } from './components/AccountView';
+import { AdminView } from './components/AdminView';
 import { NavigationDrawer } from './components/NavigationDrawer';
 import { ContactDrawer } from './components/ContactDrawer';
 import { FilterDrawer } from './components/FilterDrawer';
+import { Order, OrderStatus, INITIAL_ORDERS } from './types/account';
+import { 
+  onAuthChange, 
+  subscribeProducts, 
+  subscribeOrders, 
+  subscribeUserOrders,
+  saveOrderToFirestore, 
+  updateOrderStatusInFirestore,
+  saveProductToFirestore,
+  deleteProductFromFirestore,
+  logoutUser
+} from './services/firebaseService';
+
+
 
 const formatINR = (price: number) => {
   return '₹ ' + new Intl.NumberFormat('en-IN').format(price);
@@ -59,7 +75,7 @@ function ProductAccordion({ title, children }: { title: string; children: React.
 
 export default function App() {
   // Navigation & Filter states
-  const [activeCategory, setActiveCategory] = useState<'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival'>('all');
+  const [activeCategory, setActiveCategory] = useState<'all' | 'men' | 'women' | 'accessories' | 'featured' | 'new-arrival'>('men');
   const [activeSort, setActiveSort] = useState<string>('featured');
   const [activeAvailability, setActiveAvailability] = useState<string[]>([]);
 
@@ -69,12 +85,90 @@ export default function App() {
   const [stagedAvailability, setStagedAvailability] = useState<string[]>([]);
   const [stagedCategory, setStagedCategory] = useState<string>('all');
 
-  const [viewMode, setViewMode] = useState<'home' | 'collection' | 'account' | 'info' | 'product'>('collection');
+  const [viewMode, setViewMode] = useState<'home' | 'collection' | 'account' | 'info' | 'product' | 'checkout'>('home');
+  const [homeTab, setHomeTab] = useState<'bestsellers' | 'specials'>('bestsellers');
   const [gridCols, setGridCols] = useState<4 | 2>(4);
   const [infoSubPage, setInfoSubPage] = useState<'story' | 'store' | 'shipping' | 'terms' | 'returns' | 'privacy'>('story');
   
-  // Simulated authenticated user state
+  // Dynamic Catalog loaded live from Firebase Firestore
+  const [productsCatalog, setProductsCatalog] = useState<Product[]>(PRODUCTS);
+  
+  // Firebase Authenticated user state
   const [user, setUser] = useState<{ name: string; email: string; } | null>(null);
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(() => localStorage.getItem('aora_admin_logged_in') === 'true');
+
+  // Subscribe to Firebase Auth changes
+  useEffect(() => {
+    const unsubAuth = onAuthChange((fbUser) => {
+      setUser(fbUser);
+    });
+    return () => unsubAuth();
+  }, []);
+
+  // Subscribe to Firebase Firestore Products Catalog
+  useEffect(() => {
+    const unsubProd = subscribeProducts((fetched) => {
+      if (fetched && fetched.length > 0) {
+        setProductsCatalog(fetched);
+      }
+    });
+    return () => unsubProd();
+  }, []);
+
+  // Central Orders State synced with Firebase Firestore
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  // Subscribe to Firebase Firestore Orders (User-specific or Admin)
+  useEffect(() => {
+    if (isAdminLoggedIn) {
+      const unsubOrders = subscribeOrders((fetchedOrders) => {
+        setOrders(fetchedOrders);
+      });
+      return () => unsubOrders();
+    } else if (user?.email) {
+      const unsubUserOrders = subscribeUserOrders(user.email, (fetchedOrders) => {
+        setOrders(fetchedOrders);
+      });
+      return () => unsubUserOrders();
+    } else {
+      setOrders([]);
+    }
+  }, [isAdminLoggedIn, user?.email]);
+
+  const handlePlaceOrder = async (newOrder: Order) => {
+    setOrders(prev => [newOrder, ...prev]);
+    await saveOrderToFirestore(newOrder, user?.email || newOrder.shippingAddress.recipient).catch(console.error);
+  };
+
+
+  const handleUpdateOrderStatus = async (orderId: string, newStatus: OrderStatus) => {
+    setOrders(prev => prev.map(o => {
+      if (o.id !== orderId) return o;
+      const nowStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' • Just now';
+      const updatedHistory = o.trackingHistory.map(step => {
+        if (step.status === newStatus) {
+          return { ...step, completed: true, current: true, timestamp: nowStr };
+        }
+        if (newStatus === 'Delivered') {
+          return { ...step, completed: true, current: step.status === 'Delivered' };
+        }
+        if (newStatus === 'Out for Delivery') {
+          if (step.status === 'Delivered') return { ...step, completed: false, current: false };
+          return { ...step, completed: true, current: step.status === 'Out for Delivery', timestamp: step.completed ? step.timestamp : nowStr };
+        }
+        return step;
+      });
+
+      return {
+        ...o,
+        status: newStatus,
+        trackingHistory: updatedHistory
+      };
+    }));
+
+    await updateOrderStatusInFirestore(orderId, newStatus).catch(console.error);
+  };
+
 
   // Unified Navigation Drawer States
   const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
@@ -87,9 +181,21 @@ export default function App() {
   
   // Selected fit to analyze in GetTheFit (AI Assistant)
   const [selectedFit, setSelectedFit] = useState<ModelFit | null>(null);
+
+  // Loading states for skeleton loaders
+  const [isGridLoading, setIsGridLoading] = useState(false);
+  const [isProductLoading, setIsProductLoading] = useState(false);
+  const [isPageLoading, setIsPageLoading] = useState(false);
   
   // Selected product to preview
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedProductSize, setSelectedProductSize] = useState<string>('');
+  const [selectedProductColor, setSelectedProductColor] = useState<string>('');
+  const [sizeSelectionError, setSizeSelectionError] = useState<boolean>(false);
+  const [isSizeGuideOpen, setIsSizeGuideOpen] = useState<boolean>(false);
+
+  const [recentlyViewed, setRecentlyViewed] = useState<Product[]>([]);
+  const [activeCarouselTab, setActiveCarouselTab] = useState<'related' | 'recent'>('related');
 
   // Cart & Wishlist state
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -106,29 +212,192 @@ export default function App() {
   const catalogSectionRef = useRef<HTMLDivElement>(null);
   const coreHeroRef = useRef<HTMLDivElement>(null);
 
-  // Load a starter item on mount so user sees a gorgeous filled cart state right away
+  // Initialize cart on mount
   useEffect(() => {
-    const starterProduct = PRODUCTS.find(p => p.id === 'jewel-2'); // Curve Huggies 18K
-    const secondProduct = PRODUCTS.find(p => p.id === 'jewel-9'); // Blue Enamel Pavé Ear Cuff
-    if (starterProduct && secondProduct) {
-      setCartItems([
-        {
-          id: `${starterProduct.id}-One Size-18K Yellow Gold`,
-          product: starterProduct,
-          selectedSize: 'One Size',
-          selectedColor: '18K Yellow Gold',
-          quantity: 2
-        },
-        {
-          id: `${secondProduct.id}-One Size-18K Yellow Gold / Blue Enamel`,
-          product: secondProduct,
-          selectedSize: 'One Size',
-          selectedColor: '18K Yellow Gold / Blue Enamel',
-          quantity: 1
-        }
-      ]);
-    }
+    setCartItems([]);
   }, []);
+
+  useEffect(() => {
+    if (selectedProduct) {
+      setRecentlyViewed(prev => {
+        const filtered = prev.filter(p => p.id !== selectedProduct.id);
+        return [selectedProduct, ...filtered].slice(0, 10);
+      });
+      setSelectedProductSize('');
+      setSelectedProductColor(selectedProduct.colors?.[0] || 'Default');
+      setSizeSelectionError(false);
+    }
+  }, [selectedProduct]);
+
+  // Synchronize viewMode state with browser history (back/forward button coordination)
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state;
+      if (state) {
+        const targetView = state.viewMode || 'collection';
+        const targetProdId = state.selectedProductId;
+        
+        if (targetView === 'product' && targetProdId) {
+          const product = productsCatalog.find(p => p.id === targetProdId);
+          if (product) {
+            setIsProductLoading(true);
+            setSelectedProduct(product);
+            setTimeout(() => setIsProductLoading(false), 550);
+          }
+        } else if (targetView === 'collection') {
+          setIsGridLoading(true);
+          setTimeout(() => setIsGridLoading(false), 450);
+        } else if (targetView === 'account' || targetView === 'info') {
+          setIsPageLoading(true);
+          setTimeout(() => setIsPageLoading(false), 450);
+        }
+
+        setViewMode(targetView);
+        setInfoSubPage(state.infoSubPage || 'story');
+        if (!targetProdId) setSelectedProduct(null);
+      } else {
+        setViewMode('home');
+        setSelectedProduct(null);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    
+    // Replace initial state so the first page loads into history
+    window.history.replaceState({ 
+      viewMode, 
+      infoSubPage, 
+      selectedProductId: selectedProduct ? selectedProduct.id : null 
+    }, '');
+
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    const currentState = window.history.state;
+    const isStateEqual = 
+      currentState && 
+      currentState.viewMode === viewMode && 
+      currentState.infoSubPage === infoSubPage && 
+      currentState.selectedProductId === (selectedProduct ? selectedProduct.id : null);
+
+    if (!isStateEqual) {
+      window.history.pushState(
+        { 
+          viewMode, 
+          infoSubPage, 
+          selectedProductId: selectedProduct ? selectedProduct.id : null 
+        }, 
+        ''
+      );
+    }
+  }, [viewMode, infoSubPage, selectedProduct]);
+
+  // Dynamic SEO Metadata and Schema.org JSON-LD Updates
+  useEffect(() => {
+    let title = 'AOROS | Luxury Couture Atelier';
+    let description = 'AOROS is a premier luxury couture clothing atelier presenting bespoke, minimalist fashion collections for men and women. Experience ultimate tailoring elegance.';
+    let schemaData: any = {};
+
+    if (viewMode === 'home') {
+      title = 'AOROS | Luxury Couture Atelier - Bespoke Men & Women Clothing';
+      description = 'Explore bespoke, minimalist luxury couture collections for men and women at AOROS Atelier. Crafted with premium craftsmanship and fine fabrics.';
+      schemaData = {
+        "@context": "https://schema.org",
+        "@type": "Store",
+        "name": "AOROS Atelier",
+        "url": window.location.origin,
+        "logo": `${window.location.origin}/logo.png`,
+        "description": description,
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Luxury Couture District",
+          "addressLocality": "Mumbai",
+          "addressRegion": "MH",
+          "postalCode": "400001",
+          "addressCountry": "IN"
+        },
+        "telephone": "+91-9999999999",
+        "priceRange": "$$$$"
+      };
+    } else if (viewMode === 'collection') {
+      const catLabel = activeCategory === 'all' ? 'Signature' : activeCategory.charAt(0).toUpperCase() + activeCategory.slice(1);
+      title = `${catLabel} Couture Collection | AOROS Atelier`;
+      description = `Shop the premium AOROS ${catLabel} clothing collection. Discover tailored blazers, oversized shirts, luxury linens, and bespoke accessories.`;
+      schemaData = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": `${catLabel} Couture Collection - AOROS`,
+        "description": description,
+        "url": window.location.href,
+        "about": {
+          "@type": "Thing",
+          "name": "Luxury Fashion Clothing"
+        }
+      };
+    } else if (viewMode === 'product' && selectedProduct) {
+      title = `${selectedProduct.name} - Luxury Couture | AOROS`;
+      description = `${selectedProduct.description} - Shop ${selectedProduct.name} for ${formatINR(selectedProduct.price)}. Custom bespoke sizing and fit proportions available.`;
+      schemaData = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": selectedProduct.name,
+        "image": selectedProduct.image,
+        "description": selectedProduct.description,
+        "sku": `TBS-${selectedProduct.id.toUpperCase()}`,
+        "brand": {
+          "@type": "Brand",
+          "name": "AOROS"
+        },
+        "offers": {
+          "@type": "Offer",
+          "url": window.location.href,
+          "priceCurrency": "INR",
+          "price": selectedProduct.price,
+          "availability": "https://schema.org/InStock",
+          "priceValidUntil": "2027-12-31"
+        }
+      };
+    } else if (viewMode === 'account') {
+      title = 'My Atelier Account | AOROS Atelier';
+      description = 'Manage your bespoke measurements, fit calibration records, clothing order specifications, and personal couture profile at AOROS.';
+    } else if (viewMode === 'info') {
+      const pageTitle = infoSubPage.charAt(0).toUpperCase() + infoSubPage.slice(1);
+      title = `${pageTitle} - AOROS Atelier Information`;
+      description = `Read our atelier's ${infoSubPage} and heritage policies. Uncompromising luxury craftsmanship and dedicated boutique services.`;
+    }
+
+    // Apply document title
+    document.title = title;
+
+    // Apply meta description
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement('meta');
+      metaDesc.setAttribute('name', 'description');
+      document.head.appendChild(metaDesc);
+    }
+    metaDesc.setAttribute('content', description);
+
+    // Apply Open Graph title
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute('content', title);
+
+    // Apply Open Graph description
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) ogDesc.setAttribute('content', description);
+
+    // Apply JSON-LD Schema
+    let schemaScript = document.getElementById('seo-schema');
+    if (!schemaScript) {
+      schemaScript = document.createElement('script');
+      schemaScript.setAttribute('id', 'seo-schema');
+      schemaScript.setAttribute('type', 'application/ld+json');
+      document.head.appendChild(schemaScript);
+    }
+    schemaScript.innerHTML = JSON.stringify(schemaData, null, 2);
+
+  }, [viewMode, activeCategory, selectedProduct, infoSubPage]);
 
 
   // Lock body scroll when any drawer or modal is open
@@ -172,18 +441,36 @@ export default function App() {
     handleSelectCategory('all');
   };
 
-  const handleSelectCategory = (cat: 'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival') => {
-    setActiveCategory(cat);
-    setViewMode('collection');
-    setIsNavDrawerOpen(false);
+  const handleSelectProduct = (product: Product) => {
+    setIsProductLoading(true);
+    setSelectedProduct(product);
+    setViewMode('product');
     window.scrollTo({ top: 0, behavior: 'instant' });
+    setTimeout(() => {
+      setIsProductLoading(false);
+    }, 600);
   };
 
-  const handleSelectCategoryAndPage = (cat: 'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival') => {
+  const handleSelectCategory = (cat: 'all' | 'men' | 'women' | 'accessories' | 'featured' | 'new-arrival') => {
+    setIsGridLoading(true);
     setActiveCategory(cat);
     setViewMode('collection');
     setIsNavDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
+    setTimeout(() => {
+      setIsGridLoading(false);
+    }, 550);
+  };
+
+  const handleSelectCategoryAndPage = (cat: 'all' | 'men' | 'women' | 'accessories' | 'featured' | 'new-arrival') => {
+    setIsGridLoading(true);
+    setActiveCategory(cat);
+    setViewMode('collection');
+    setIsNavDrawerOpen(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    setTimeout(() => {
+      setIsGridLoading(false);
+    }, 550);
   };
 
   const handleGoHome = () => {
@@ -192,11 +479,24 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenAccountPage = () => {
+    setIsPageLoading(true);
+    setViewMode('account');
+    setIsNavDrawerOpen(false);
+    setTimeout(() => {
+      setIsPageLoading(false);
+    }, 500);
+  };
+
   const handleOpenInfoPage = (subPage: 'story' | 'store' | 'shipping' | 'terms' | 'returns' | 'privacy') => {
+    setIsPageLoading(true);
     setInfoSubPage(subPage);
     setViewMode('info');
     setIsNavDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
+    setTimeout(() => {
+      setIsPageLoading(false);
+    }, 500);
   };
 
   // Add/Update cart functions
@@ -258,14 +558,20 @@ export default function App() {
 
   // Filter and sort helper function
   const getFilteredAndSortedProducts = (category: string, availability: string[], sort: string) => {
-    let list = category === 'all'
-      ? PRODUCTS
-      : PRODUCTS.filter(p => p.category === category);
+    let list = productsCatalog;
+    if (category === 'featured') {
+      const filtered = productsCatalog.filter(p => p.isBestseller);
+      list = filtered.length > 0 ? filtered : productsCatalog;
+    } else if (category === 'new-arrival') {
+      const filtered = productsCatalog.filter(p => p.isNewArrival);
+      list = filtered.length > 0 ? filtered : productsCatalog;
+    } else if (category && category !== 'all') {
+      list = productsCatalog.filter(p => p.category && p.category.toLowerCase() === category.toLowerCase());
+    }
 
     if (availability.length > 0) {
       list = list.filter(p => {
-        // Mock stock: IDs ending in '3' or '7' are out-of-stock (about 20%)
-        const isProductInStock = !p.id.endsWith('3') && !p.id.endsWith('7');
+        const isProductInStock = true;
         if (availability.includes('in-stock') && !availability.includes('out-of-stock')) {
           return isProductInStock;
         }
@@ -328,61 +634,103 @@ export default function App() {
   const stagedFilteredCount = getFilteredAndSortedProducts(stagedCategory, stagedAvailability, stagedSort).length;
 
   // New Arrivals products specifically for top section list
-  const newArrivals = PRODUCTS.filter(p => p.category === 'new-arrival').slice(0, 3);
+  const newArrivals = productsCatalog.filter(p => p.isNewArrival).slice(0, 3);
 
   // Best Sellers products specifically for beautiful editorial cards
-  const bestSellers = PRODUCTS.filter(p => p.isBestseller === true).slice(0, 4);
+  const bestSellers = productsCatalog.filter(p => p.isBestseller === true).slice(0, 4);
+
+
+  const handleSaveProduct = async (product: Product) => {
+    setProductsCatalog(prev => {
+      const idx = prev.findIndex(p => p.id === product.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = product;
+        return next;
+      }
+      return [product, ...prev];
+    });
+    await saveProductToFirestore(product).catch(console.error);
+  };
+
+  const handleDeleteProduct = async (productId: string) => {
+    setProductsCatalog(prev => prev.filter(p => p.id !== productId));
+    await deleteProductFromFirestore(productId).catch(console.error);
+  };
+
+  if (isAdminLoggedIn) {
+    return (
+      <AdminView
+        products={productsCatalog}
+        orders={orders}
+        onUpdateOrderStatus={handleUpdateOrderStatus}
+        onSaveProduct={handleSaveProduct}
+        onDeleteProduct={handleDeleteProduct}
+        onLogoutAdmin={() => {
+          setIsAdminLoggedIn(false);
+          localStorage.removeItem('aora_admin_logged_in');
+        }}
+        onSwitchToStorefront={() => {
+          setIsAdminLoggedIn(false);
+          localStorage.removeItem('aora_admin_logged_in');
+        }}
+      />
+    );
+  }
 
   return (
     <div className="w-full min-h-screen bg-[#FAF9F6] text-neutral-800 selection:bg-neutral-800 selection:text-white font-sans overflow-x-clip">
       
       {/* Navigation Brand Header Component */}
-      <Navigation 
-        cartCount={cartItems.reduce((acc, curr) => acc + curr.quantity, 0)}
-        wishlistCount={wishlist.length}
-        onOpenCart={() => setIsCartOpen(true)}
-        onOpenWishlist={() => setIsWishlistOpen(true)}
-        onOpenShopDrawer={() => {
-          if (isNavDrawerOpen && navDrawerTab === 'shop') {
+      {viewMode !== 'checkout' && (
+        <Navigation 
+          cartCount={cartItems.reduce((acc, curr) => acc + curr.quantity, 0)}
+          wishlistCount={wishlist.length}
+          onOpenCart={() => setIsCartOpen(true)}
+          onOpenWishlist={() => setIsWishlistOpen(true)}
+          onOpenShopDrawer={() => {
+            if (isNavDrawerOpen && navDrawerTab === 'shop') {
+              setIsNavDrawerOpen(false);
+            } else {
+              setNavDrawerTab('shop');
+              setIsNavDrawerOpen(true);
+            }
+          }}
+          onGoHome={() => {
+            handleGoHome();
             setIsNavDrawerOpen(false);
-          } else {
-            setNavDrawerTab('shop');
-            setIsNavDrawerOpen(true);
-          }
-        }}
-        onGoHome={() => {
-          handleGoHome();
-          setIsNavDrawerOpen(false);
-        }}
-        activeCategory={activeCategory}
-        onScrollToFit={handleScrollToFit}
-        onSelectCategory={handleSelectCategory}
-        onOpenAccount={() => { setViewMode('account'); setIsNavDrawerOpen(false); }}
-        isHome={viewMode === 'home'}
-        user={user}
-        onOpenContact={() => { setIsContactOpen(true); setIsNavDrawerOpen(false); }}
-        onOpenAbout={() => {
-          if (isNavDrawerOpen && navDrawerTab === 'about') {
-            setIsNavDrawerOpen(false);
-          } else {
-            setNavDrawerTab('about');
-            setIsNavDrawerOpen(true);
-          }
-        }}
-        onOpenSearch={() => {
-          if (isNavDrawerOpen && navDrawerTab === 'search') {
-            setIsNavDrawerOpen(false);
-          } else {
-            setNavDrawerTab('search');
-            setIsNavDrawerOpen(true);
-          }
-        }}
-        isNavDrawerOpen={isNavDrawerOpen}
-        navDrawerTab={navDrawerTab}
-      />
+          }}
+          activeCategory={activeCategory}
+          onScrollToFit={handleScrollToFit}
+          onSelectCategory={handleSelectCategory}
+          onOpenAccount={handleOpenAccountPage}
+          isHome={viewMode === 'home'}
+          user={user}
+          onOpenContact={() => { setIsContactOpen(true); setIsNavDrawerOpen(false); }}
+          onOpenAbout={() => {
+            if (isNavDrawerOpen && navDrawerTab === 'about') {
+              setIsNavDrawerOpen(false);
+            } else {
+              setNavDrawerTab('about');
+              setIsNavDrawerOpen(true);
+            }
+          }}
+          onOpenSearch={() => {
+            if (isNavDrawerOpen && navDrawerTab === 'search') {
+              setIsNavDrawerOpen(false);
+            } else {
+              setNavDrawerTab('search');
+              setIsNavDrawerOpen(true);
+            }
+          }}
+          isNavDrawerOpen={isNavDrawerOpen}
+          navDrawerTab={navDrawerTab}
+        />
+      )}
 
       {viewMode === 'home' && (
         <>
+          <h1 className="sr-only">AOROS Atelier - Luxury Couture clothing brand</h1>
           {/* ULTRA-MODERN SEAMLESS CINEMATIC VIDEO HERO SECTION (Replicates target layout identically) */}
           <section ref={coreHeroRef} className="w-full h-screen relative bg-black overflow-hidden">
         
@@ -409,7 +757,7 @@ export default function App() {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.2, ease: "easeOut" }}
-            className="flex flex-col items-center translate-y-10 md:translate-y-20 lg:translate-y-28"
+            className="flex flex-col items-center translate-y-10 md:translate-y-32 lg:translate-y-64 xl:translate-y-72"
           >
             <div className="flex flex-col sm:flex-row items-center gap-4">
               <button
@@ -441,26 +789,89 @@ export default function App() {
           </motion.div>
         </div>
       </section>
+
+      {/* BEST SELLERS & AOROS SPECIAL TABBED SECTION */}
+      <section className="w-full bg-[#FAF9F6] py-24 px-6 md:px-12 text-left border-t border-neutral-100">
+        <div className="max-w-[1400px] mx-auto">
+          {/* Tabs Container */}
+          <div className="flex gap-8 border-b border-neutral-200/60 pb-0 mb-10 text-[11px] font-sans tracking-[0.2em] uppercase select-none justify-start">
+            <button
+              onClick={() => setHomeTab('bestsellers')}
+              className={`cursor-pointer pb-3.5 transition duration-300 font-bold ${
+                homeTab === 'bestsellers'
+                  ? 'text-neutral-900 border-b-2 border-neutral-900 -mb-[2px]'
+                  : 'text-neutral-400 hover:text-neutral-600'
+              }`}
+            >
+              BEST SELLERS
+            </button>
+            <button
+              onClick={() => setHomeTab('specials')}
+              className={`cursor-pointer pb-3.5 transition duration-300 font-bold ${
+                homeTab === 'specials'
+                  ? 'text-neutral-900 border-b-2 border-neutral-900 -mb-[2px]'
+                  : 'text-neutral-400 hover:text-neutral-600'
+              }`}
+            >
+              AOROS SPECIAL
+            </button>
+          </div>
+
+          {/* Product Grid */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
+            {((homeTab === 'bestsellers'
+              ? (productsCatalog.filter(p => p.isBestseller === true).length > 0 ? productsCatalog.filter(p => p.isBestseller === true) : productsCatalog)
+              : (productsCatalog.filter(p => p.isNewArrival === true).length > 0 ? productsCatalog.filter(p => p.isNewArrival === true) : productsCatalog)
+            ).slice(0, 4)).map((p) => (
+              <div
+                key={p.id}
+                onClick={() => handleSelectProduct(p)}
+                className="group cursor-pointer flex flex-col text-left"
+              >
+                {/* Product Image Frame */}
+                <div className="aspect-[4/5] bg-neutral-50 overflow-hidden border border-neutral-100/50 relative hover:shadow-xs transition duration-500">
+                  <img
+                    src={p.image}
+                    alt={p.name}
+                    className="w-full h-full object-cover group-hover:scale-101 transition-transform duration-700"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                {/* Product Meta */}
+                <div className="mt-4 space-y-1">
+                  <h4 className="text-[12px] sm:text-[13px] font-sans font-bold tracking-wider text-neutral-900 uppercase group-hover:text-neutral-700 transition">
+                    {p.name}
+                  </h4>
+                  <span className="text-[11px] sm:text-[12px] font-sans font-light text-neutral-550 block">
+                    {formatINR(p.price)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
         </>
       )}
 
-           {viewMode === 'collection' && (
+      {viewMode === 'collection' && (
         <div className="pt-28 min-h-[70vh] bg-white">
+          <h1 className="sr-only">AOROS Luxury Couture Collection - {activeCategory}</h1>
           {/* Mockup Shop View Header Control Bar */}
           <div className="max-w-[1400px] mx-auto px-6 md:px-12 pt-8 pb-6 border-b border-neutral-100 flex justify-between items-center text-[12px] md:text-[13px] font-sans text-neutral-800 uppercase tracking-widest select-none">
             <div className="flex items-center gap-2">
               <span className="text-neutral-450">View :</span>
               <button 
-                onClick={() => setGridCols(4)}
-                className={`cursor-pointer hover:text-neutral-900 transition ${gridCols === 4 ? 'font-bold border-b border-black pb-0.5' : 'text-neutral-400'}`}
+                onClick={() => handleSelectCategory('men')}
+                className={`cursor-pointer hover:text-neutral-900 transition ${activeCategory === 'men' ? 'font-bold border-b border-black pb-0.5' : 'text-neutral-400'}`}
               >
-                Four
+                Men
               </button>
               <button 
-                onClick={() => setGridCols(2)}
-                className={`cursor-pointer hover:text-neutral-900 transition ${gridCols === 2 ? 'font-bold border-b border-black pb-0.5' : 'text-neutral-400'}`}
+                onClick={() => handleSelectCategory('women')}
+                className={`cursor-pointer hover:text-neutral-900 transition ${activeCategory === 'women' ? 'font-bold border-b border-black pb-0.5' : 'text-neutral-400'}`}
               >
-                Two
+                Women
               </button>
             </div>
              <div>
@@ -475,7 +886,19 @@ export default function App() {
 
           {/* Collection Grid */}
           <div className="max-w-[1400px] mx-auto px-6 md:px-12 py-12">
-            {filteredProducts.length === 0 ? (
+            {isGridLoading ? (
+              <div className={`grid ${gridCols === 4 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-1 md:grid-cols-2'} gap-x-8 gap-y-12`}>
+                {Array.from({ length: 8 }).map((_, idx) => (
+                  <div key={idx} className="flex flex-col text-left space-y-4">
+                    <div className="aspect-[4/5] w-full skeleton-shimmer rounded-none border border-neutral-100" />
+                    <div className="space-y-2">
+                      <div className="h-4 w-3/4 skeleton-shimmer rounded-none" />
+                      <div className="h-3 w-1/4 skeleton-shimmer rounded-none" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredProducts.length === 0 ? (
               <div className="py-24 text-center text-neutral-500 font-sans tracking-[0.2em] uppercase text-xs">
                 No designs registered in this collection folder.
               </div>
@@ -485,11 +908,7 @@ export default function App() {
                   return (
                     <div 
                       key={p.id}
-                      onClick={() => {
-                        setSelectedProduct(p);
-                        setViewMode('product');
-                        window.scrollTo({ top: 0, behavior: 'instant' });
-                      }}
+                      onClick={() => handleSelectProduct(p)}
                       className="group cursor-pointer flex flex-col text-left"
                     >
                       {/* Clean white box with aspect ratios */}
@@ -523,9 +942,30 @@ export default function App() {
       {viewMode === 'product' && selectedProduct && (
         <div className="pt-28 pb-20 min-h-[85vh] bg-white">
           <div className="max-w-[1400px] w-full mx-auto px-6 md:px-12">
-            
-            {/* Two Column details structure */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-start">
+            {isProductLoading ? (
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-start">
+                {/* Left Column Skeleton */}
+                <div className="md:col-span-7 space-y-6">
+                  <div className="aspect-[4/5] w-full skeleton-shimmer border border-neutral-100 animate-pulse" />
+                  <div className="aspect-[4/5] w-full skeleton-shimmer border border-neutral-100 hidden md:block animate-pulse" />
+                </div>
+                {/* Right Column Skeleton */}
+                <div className="md:col-span-5 space-y-6 text-left animate-pulse">
+                  <div className="h-4 w-24 skeleton-shimmer" />
+                  <div className="h-8 w-3/4 skeleton-shimmer" />
+                  <div className="h-5 w-1/4 skeleton-shimmer" />
+                  <div className="h-6 w-32 skeleton-shimmer" />
+                  <div className="h-24 w-full skeleton-shimmer" />
+                  <div className="space-y-3 pt-6 border-t border-neutral-100">
+                    <div className="h-12 w-full skeleton-shimmer" />
+                    <div className="h-12 w-full skeleton-shimmer" />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Two Column details structure */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-start">
               
               {/* Left Column: Product images (Stacked vertically on desktop, swipe carousel on mobile) */}
               <div className="md:col-span-7 flex flex-row md:flex-col overflow-x-auto md:overflow-x-visible snap-x snap-mandatory md:snap-none space-x-4 md:space-x-0 md:space-y-6 pr-2 scrollbar-none pb-4 md:pb-0">
@@ -583,25 +1023,6 @@ export default function App() {
                   {formatINR(selectedProduct.price)}
                 </div>
 
-                {/* Model Swatch Image Card (Image 2 style) */}
-                <div className="flex items-center gap-4 py-3 border-y border-neutral-100 mt-2">
-                  <div className="w-16 h-20 bg-neutral-50 border border-neutral-200 overflow-hidden flex-shrink-0">
-                    <img 
-                      src={selectedProduct.images[1] || selectedProduct.image} 
-                      alt="Styling swatch" 
-                      className="w-full h-full object-cover" 
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-                  <div className="text-left">
-                    <span className="text-[9px] font-mono tracking-widest text-[#B58A3D] uppercase font-bold block">
-                      STYLING SWATCH
-                    </span>
-                    <p className="text-[11px] text-neutral-500 max-w-[200px] leading-snug mt-1 font-light">
-                      Visualized on-model detail view under professional studio exposure.
-                    </p>
-                  </div>
-                </div>
 
                 {/* Description */}
                 <p className="text-[13px] font-sans text-neutral-600 leading-relaxed font-light mt-4">
@@ -618,7 +1039,7 @@ export default function App() {
                         navigator.clipboard.writeText(`TBS-${selectedProduct.id.toUpperCase()}`);
                         alert("Product code copied!");
                       }}
-                      className="p-0.5 hover:text-black transition"
+                      className="p-0.5 hover:text-black transition cursor-pointer"
                       title="Copy Product Code"
                     >
                       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -632,11 +1053,114 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* SIZE & COLOR SELECTION SECTION */}
+                <div className="space-y-6 pt-4 border-t border-neutral-100">
+                  {/* Size Selection */}
+                  <div className="space-y-3">
+                    {/* Size Guide Link */}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setIsSizeGuideOpen(true)}
+                        className="flex items-center gap-2 text-xs font-sans text-neutral-900 font-bold hover:text-neutral-600 transition cursor-pointer group"
+                      >
+                        <Ruler className="w-4 h-4 text-neutral-800 group-hover:scale-110 transition-transform" />
+                        <span>Size Guide</span>
+                      </button>
+                    </div>
+
+                    {/* Size Header Label */}
+                    <div className="text-[12px] font-sans font-bold tracking-widest text-neutral-900 uppercase">
+                      SIZE: {selectedProductSize ? selectedProductSize : (sizeSelectionError ? <span className="text-red-600 font-bold">SELECT A SIZE</span> : '')}
+                    </div>
+
+                    {/* Circular Size Buttons */}
+                    <div className="flex gap-3 flex-wrap items-center">
+                      {selectedProduct.sizes.map((sz) => {
+                        const isSelected = selectedProductSize === sz;
+                        return (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => {
+                              setSelectedProductSize(sz);
+                              setSizeSelectionError(false);
+                            }}
+                            className={`w-12 h-12 rounded-full border flex items-center justify-center font-sans text-xs transition-all duration-200 cursor-pointer ${
+                              isSelected
+                                ? 'border-2 border-black bg-white text-black font-bold shadow-sm scale-105'
+                                : sizeSelectionError
+                                ? 'border-red-400 bg-red-50/40 text-neutral-900 hover:border-black font-medium'
+                                : 'border-neutral-300 bg-white text-neutral-900 hover:border-black font-medium'
+                            }`}
+                          >
+                            {sz}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Size Error Feedback */}
+                    {sizeSelectionError && (
+                      <motion.div 
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs font-mono flex items-center gap-2 font-medium"
+                      >
+                        <span className="w-2 h-2 rounded-full bg-red-600 animate-ping inline-block" />
+                        PLEASE SELECT A SIZE BEFORE ADDING TO BAG.
+                      </motion.div>
+                    )}
+                  </div>
+
+                  {/* Color Selection */}
+                  <div className="space-y-3">
+                    <div className="text-[12px] font-sans font-bold tracking-widest text-neutral-900 uppercase">
+                      COLOR: {selectedProductColor.toUpperCase()}
+                    </div>
+
+                    {/* Color Image Thumbnails */}
+                    <div className="flex gap-3 flex-wrap items-center">
+                      {selectedProduct.colors.map((col, idx) => {
+                        const thumbImg = selectedProduct.images?.[idx] || selectedProduct.images?.[0] || selectedProduct.image;
+                        const isSelected = selectedProductColor === col;
+                        return (
+                          <button
+                            key={col}
+                            type="button"
+                            onClick={() => setSelectedProductColor(col)}
+                            className={`w-16 h-20 border overflow-hidden transition-all duration-200 cursor-pointer relative bg-neutral-100 ${
+                              isSelected
+                                ? 'border-2 border-black shadow-md ring-1 ring-black/10'
+                                : 'border-neutral-200 hover:border-neutral-400 opacity-75 hover:opacity-100'
+                            }`}
+                            title={col}
+                          >
+                            <img
+                              src={thumbImg}
+                              alt={col}
+                              className="w-full h-full object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                            {isSelected && (
+                              <div className="absolute inset-0 border-2 border-black pointer-events-none" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
                 {/* Action Buttons */}
                 <div className="space-y-3 pt-4 border-t border-neutral-100">
                   <button
                     onClick={() => {
-                      handleAddToCart(selectedProduct, 'One Size', '18K Yellow Gold');
+                      if (!selectedProductSize) {
+                        setSizeSelectionError(true);
+                        return;
+                      }
+                      handleAddToCart(selectedProduct, selectedProductSize, selectedProductColor);
                       setIsCartOpen(true);
                     }}
                     className="w-full bg-black hover:bg-neutral-900 text-white py-3.5 flex items-center justify-center text-center text-[11px] font-sans font-bold tracking-[0.2em] indent-[0.2em] uppercase transition cursor-pointer"
@@ -646,11 +1170,16 @@ export default function App() {
 
                   <button
                     onClick={() => {
-                      alert(`Enquiry for ${selectedProduct.name} has been initiated.`);
+                      if (!selectedProductSize) {
+                        setSizeSelectionError(true);
+                        return;
+                      }
+                      handleAddToCart(selectedProduct, selectedProductSize, selectedProductColor);
+                      setIsCartOpen(true);
                     }}
                     className="w-full bg-white hover:bg-neutral-50 text-black border border-black py-3.5 flex items-center justify-center text-center text-[11px] font-sans font-bold tracking-[0.2em] indent-[0.2em] uppercase transition cursor-pointer"
                   >
-                    ENQUIRE
+                    BUY NOW
                   </button>
                 </div>
 
@@ -676,76 +1205,166 @@ export default function App() {
 
             {/* RELATED PRODUCTS BOTTOM CAROUSEL / GRID SECTION */}
             <div className="mt-28 pt-16 border-t border-neutral-100 text-left">
-              <div className="flex gap-8 border-b border-neutral-100 pb-3 mb-8 text-[11px] font-sans font-bold tracking-[0.2em] uppercase">
-                <span className="text-neutral-900 border-b border-black pb-3 cursor-pointer">
+              <div className="flex gap-8 border-b border-neutral-100 pb-3 mb-8 text-[11px] font-sans font-bold tracking-[0.2em] uppercase select-none">
+                <span
+                  onClick={() => setActiveCarouselTab('related')}
+                  className={`cursor-pointer pb-3 transition duration-300 ${
+                    activeCarouselTab === 'related'
+                      ? 'text-neutral-900 border-b border-black'
+                      : 'text-neutral-400 hover:text-neutral-600'
+                  }`}
+                >
                   RELATED PRODUCTS
                 </span>
-                <span className="text-neutral-400 cursor-pointer hover:text-neutral-600 transition pb-3">
+                <span
+                  onClick={() => setActiveCarouselTab('recent')}
+                  className={`cursor-pointer pb-3 transition duration-300 ${
+                    activeCarouselTab === 'recent'
+                      ? 'text-neutral-900 border-b border-black'
+                      : 'text-neutral-400 hover:text-neutral-600'
+                  }`}
+                >
                   RECENTLY VIEWED
                 </span>
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
-                {PRODUCTS.filter(p => p.id !== selectedProduct.id).slice(0, 4).map((p) => (
-                  <div
-                    key={p.id}
-                    onClick={() => {
-                      setSelectedProduct(p);
-                      window.scrollTo({ top: 0, behavior: 'instant' });
-                    }}
-                    className="group cursor-pointer flex flex-col text-left"
-                  >
-                    <div className="aspect-[4/5] bg-neutral-50 overflow-hidden border border-neutral-100">
-                      <img
-                        src={p.image}
-                        alt={p.name}
-                        className="w-full h-full object-cover group-hover:scale-101 transition duration-500"
-                        referrerPolicy="no-referrer"
-                      />
+                {activeCarouselTab === 'related' ? (
+                  productsCatalog.filter(p => p.id !== selectedProduct.id).slice(0, 4).map((p) => (
+                    <div
+                      key={p.id}
+                      onClick={() => {
+                        setSelectedProduct(p);
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                      }}
+                      className="group cursor-pointer flex flex-col text-left"
+                    >
+                      <div className="aspect-[4/5] bg-neutral-50 overflow-hidden border border-neutral-100">
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          className="w-full h-full object-cover group-hover:scale-101 transition duration-500"
+                          referrerPolicy="no-referrer"
+                        />
+                      </div>
+                      <div className="mt-4 space-y-1">
+                        <h4 className="text-[12px] font-sans font-bold tracking-wide text-neutral-800 uppercase group-hover:text-neutral-900 transition">
+                          {p.name}
+                        </h4>
+                        <span className="text-[11px] font-sans text-neutral-500 block font-light">
+                          {formatINR(p.price)}
+                        </span>
+                      </div>
                     </div>
-                    <div className="mt-4 space-y-1">
-                      <h4 className="text-[12px] font-sans font-bold tracking-wide text-neutral-800 uppercase group-hover:text-neutral-900 transition">
-                        {p.name}
-                      </h4>
-                      <span className="text-[11px] font-sans text-neutral-500 block font-light">
-                        {formatINR(p.price)}
-                      </span>
+                  ))
+                ) : (
+                  recentlyViewed.filter(p => p.id !== selectedProduct.id).length > 0 ? (
+                    recentlyViewed.filter(p => p.id !== selectedProduct.id).slice(0, 4).map((p) => (
+                      <div
+                        key={p.id}
+                        onClick={() => {
+                          setSelectedProduct(p);
+                          window.scrollTo({ top: 0, behavior: 'instant' });
+                        }}
+                        className="group cursor-pointer flex flex-col text-left"
+                      >
+                        <div className="aspect-[4/5] bg-neutral-50 overflow-hidden border border-neutral-100">
+                          <img
+                            src={p.image}
+                            alt={p.name}
+                            className="w-full h-full object-cover group-hover:scale-101 transition duration-500"
+                            referrerPolicy="no-referrer"
+                          />
+                        </div>
+                        <div className="mt-4 space-y-1">
+                          <h4 className="text-[12px] font-sans font-bold tracking-wide text-neutral-800 uppercase group-hover:text-neutral-900 transition">
+                            {p.name}
+                          </h4>
+                          <span className="text-[11px] font-sans text-neutral-500 block font-light">
+                            {formatINR(p.price)}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="col-span-2 md:col-span-4 py-12 text-center text-neutral-400 font-sans font-light text-[11px] uppercase tracking-[0.2em]">
+                      No recently viewed products yet.
                     </div>
-                  </div>
-                ))}
+                  )
+                )}
               </div>
             </div>
-
+          </>
+        )}
           </div>
         </div>
       )}
 
       {viewMode === 'account' && (
         <div className="pt-10">
-          <AccountView
-            user={user}
-            onLogin={(email, name) => setUser({ email, name: name || 'Patron' })}
-            onLogout={() => setUser(null)}
-            onGoHome={handleGoHome}
-            wishlist={wishlist}
-            onOpenWishlist={() => setIsWishlistOpen(true)}
-            cartCount={cartItems.reduce((acc, curr) => acc + curr.quantity, 0)}
-            onOpenCart={() => setIsCartOpen(true)}
-            onSelectProduct={(product) => {
-              setSelectedProduct(product);
-              setViewMode('product');
-              window.scrollTo({ top: 0, behavior: 'instant' });
-            }}
-          />
+          {isPageLoading ? (
+            <div className="max-w-4xl mx-auto px-6 pt-36 pb-24 text-left space-y-8 animate-pulse">
+              <div className="space-y-4">
+                <div className="h-8 w-48 skeleton-shimmer rounded-none" />
+                <div className="h-4 w-72 skeleton-shimmer rounded-none" />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div className="md:col-span-1 space-y-4">
+                  <div className="h-10 w-full skeleton-shimmer rounded-none" />
+                  <div className="h-10 w-full skeleton-shimmer rounded-none" />
+                  <div className="h-10 w-full skeleton-shimmer rounded-none" />
+                </div>
+                <div className="md:col-span-2 h-96 skeleton-shimmer border border-neutral-100 rounded-none" />
+              </div>
+            </div>
+          ) : (
+            <AccountView
+              user={user}
+              onLogin={(email, name) => setUser({ email, name: name || 'Patron' })}
+              onLogout={() => setUser(null)}
+              onGoHome={handleGoHome}
+              wishlist={wishlist}
+              onOpenWishlist={() => setIsWishlistOpen(true)}
+              cartCount={cartItems.reduce((acc, curr) => acc + curr.quantity, 0)}
+              onOpenCart={() => setIsCartOpen(true)}
+              onSelectProduct={handleSelectProduct}
+              orders={orders}
+              onUpdateOrderStatus={handleUpdateOrderStatus}
+              onAddToCart={handleAddToCart}
+              onAdminLogin={() => {
+                setIsAdminLoggedIn(true);
+                localStorage.setItem('aora_admin_logged_in', 'true');
+              }}
+            />
+          )}
         </div>
       )}
 
       {viewMode === 'info' && (
         <div id="atelier-editorial-page" className="pt-28 pb-20 min-h-[85vh] flex flex-col bg-neutral-50/40">
           <div className="max-w-[1300px] w-full mx-auto px-6 md:px-12">
-            
-            {/* Breadcrumb / Editorial Sub-Header */}
-            <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.25em] text-neutral-400 font-sans pb-4 border-b border-neutral-100">
+            <h1 className="sr-only">AOROS Atelier Heritage & Information - {infoSubPage}</h1>
+            {isPageLoading ? (
+              <div className="animate-pulse space-y-8">
+                <div className="h-4 w-48 skeleton-shimmer rounded-none" />
+                <div className="flex flex-col lg:flex-row gap-12 mt-10">
+                  <div className="w-full lg:w-1/4 space-y-3">
+                    <div className="h-6 w-32 skeleton-shimmer rounded-none" />
+                    <div className="h-10 w-full skeleton-shimmer rounded-none" />
+                    <div className="h-10 w-full skeleton-shimmer rounded-none" />
+                    <div className="h-10 w-full skeleton-shimmer rounded-none" />
+                  </div>
+                  <div className="w-full lg:w-3/4 space-y-6">
+                    <div className="h-8 w-1/3 skeleton-shimmer rounded-none" />
+                    <div className="h-32 w-full skeleton-shimmer rounded-none" />
+                    <div className="h-32 w-full skeleton-shimmer rounded-none" />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Breadcrumb / Editorial Sub-Header */}
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.25em] text-neutral-400 font-sans pb-4 border-b border-neutral-100">
               <button 
                 id="editorial-home-btn"
                 onClick={handleGoHome} 
@@ -755,7 +1374,7 @@ export default function App() {
               </button>
               <span>/</span>
               <span className="text-[#B58A3D] font-bold">{
-                infoSubPage === 'story' ? 'The Aora Story' :
+                infoSubPage === 'story' ? 'The Aoros Story' :
                 infoSubPage === 'store' ? 'Atelier Locations' :
                 infoSubPage === 'shipping' ? 'Shipping Policy' :
                 infoSubPage === 'terms' ? 'Terms of Service' :
@@ -772,7 +1391,7 @@ export default function App() {
                 </span>
                 
                 {[
-                  { key: 'story', label: 'The Aora Story' },
+                  { key: 'story', label: 'The Aoros Story' },
                   { key: 'store', label: 'Atelier Locations' },
                   { key: 'shipping', label: 'Shipping Policy' },
                   { key: 'returns', label: 'Returns & Cancellation' },
@@ -826,25 +1445,25 @@ export default function App() {
                             <div className="space-y-1">
                               <span className="text-[10px] font-mono tracking-[0.25em] text-[#B58A3D] uppercase font-bold">ATELIER DIRECTIVE</span>
                               <h2 className="text-3xl font-display font-light uppercase tracking-widest text-neutral-900 leading-tight">
-                                THE AORA STORY
+                                THE AOROS STORY
                               </h2>
                             </div>
 
                             <div className="space-y-4 font-serif italic text-neutral-600 text-[14.5px] leading-relaxed">
                               <p>
-                                Established with a devotion to structural purity and raw precious metals, <strong className="font-sans not-italic font-bold text-neutral-900">AORA</strong> represents the intersection of luxury architectural jewelry and handcrafted metalsmithing.
+                                Established with a devotion to structural purity and raw materials, <strong className="font-sans not-italic font-bold text-neutral-900">AOROS</strong> represents the intersection of luxury architectural clothing and handcrafted tailoring.
                               </p>
                               <p>
-                                Bypassing standard seasonal fashion schedules, our private studio manufactures jewelry and hand-finished architectural settings close to origin channels.
+                                Bypassing standard seasonal fashion schedules, our private studio manufactures clothing and hand-finished architectural garments close to origin channels.
                               </p>
                               <p>
-                                We believe luxury resides in complete transparency—valuing ethical craftsmanship, circular post-consumer certified materials, and rich precious gems above volume.
+                                We believe luxury resides in complete transparency—valuing ethical craftsmanship, circular post-consumer certified materials, and rich natural textiles above volume.
                               </p>
                             </div>
                           </div>
 
                           <div className="pt-8 border-t border-neutral-100 flex flex-col gap-1 mt-6">
-                            <span className="font-display text-xs tracking-widest uppercase text-neutral-900 font-bold">AORA</span>
+                            <span className="font-display text-xs tracking-widest uppercase text-neutral-900 font-bold">AOROS</span>
                             <div className="text-[8px] font-mono text-neutral-400 uppercase tracking-widest flex gap-2">
                               <span>MUMBAI</span>
                               <span>•</span>
@@ -930,7 +1549,7 @@ export default function App() {
                               <span className="w-1.5 h-1.5 bg-[#B58A3D] rounded-full"></span> 1. Worldwide Courier Channels
                             </h3>
                             <p className="pl-3.5 text-neutral-600 font-light">
-                              AORA commissions secure, priority air transport routes for all orders. Since each jewelry selection undergoes meticulous engineering, expect processing within 2–4 business days.
+                              AOROS commissions secure, priority air transport routes for all orders. Since each clothing selection undergoes meticulous engineering, expect processing within 2–4 business days.
                             </p>
                           </div>
                           
@@ -1006,7 +1625,7 @@ export default function App() {
                               <span className="w-1.5 h-1.5 bg-[#B58A3D] rounded-full"></span> 1. Material Devotion
                             </h3>
                             <p className="pl-3.5 text-neutral-600 font-light">
-                              By accessing the AORA digital design systems or allocating commissions, you consent to our structural integrity frameworks. All specifications represent artisanal precision.
+                              By accessing the AOROS digital design systems or allocating commissions, you consent to our structural integrity frameworks. All specifications represent artisanal precision.
                             </p>
                           </div>
                           
@@ -1024,7 +1643,7 @@ export default function App() {
                               <span className="w-1.5 h-1.5 bg-[#B58A3D] rounded-full"></span> 3. User Accounts & Archive Secure Pass
                             </h3>
                             <p className="pl-3.5 text-neutral-600 font-light">
-                              As a patron of AORA, any credentials created grant you exclusive secure authorization logs. Patrons pledge to uphold luxury atelier codes, respecting design integrity.
+                              As a patron of AOROS, any credentials created grant you exclusive secure authorization logs. Patrons pledge to uphold luxury atelier codes, respecting design integrity.
                             </p>
                           </div>
                         </div>
@@ -1073,13 +1692,31 @@ export default function App() {
               </div>
 
             </div>
-
+          </>
+        )}
           </div>
         </div>
       )}
 
-      {/* PERFECTLY REPRODUCED NEWSLETTER SUBSCRIPTION SECTION */}
-      <section className="w-full bg-white pt-24 pb-16 px-6 text-center">
+      {viewMode === 'checkout' && (
+        <CheckoutView
+          cartItems={cartItems}
+          onUpdateQuantity={handleUpdateCartQuantity}
+          onRemoveItem={handleRemoveCartItem}
+          onClearCart={() => setCartItems([])}
+          onGoBackHome={handleGoHome}
+          onPlaceOrder={handlePlaceOrder}
+          onNavigateToAccountOrders={() => {
+            setViewMode('account');
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
+        />
+      )}
+
+      {viewMode !== 'checkout' && (
+        <>
+          {/* PERFECTLY REPRODUCED NEWSLETTER SUBSCRIPTION SECTION */}
+          <section className="w-full bg-white pt-24 pb-16 px-6 text-center">
         <div className="max-w-xl mx-auto space-y-5">
           <h3 className="text-[12px] md:text-[13px] font-sans font-bold uppercase tracking-[0.2em] text-neutral-900">
             SIGN UP FOR THE NEWSLETTER
@@ -1267,7 +1904,7 @@ export default function App() {
           {/* Sub-footer bottom bar */}
           <div className="border-t border-[#f0f0f0] mt-16 pt-8 flex flex-col sm:flex-row justify-between items-center text-[12.5px] font-sans text-neutral-500 tracking-wide">
             <div>
-              <span>&copy; AORA 2026</span>
+              <span>&copy; AOROS 2026</span>
             </div>
             <div className="flex space-x-8 mt-4 sm:mt-0 font-normal">
               <button 
@@ -1284,9 +1921,10 @@ export default function App() {
               </button>
             </div>
           </div>
-
         </div>
       </footer>
+      </>
+      )}
 
       {/* Slide Drawers & Modal Overlays */}
       <CartDrawer 
@@ -1296,6 +1934,10 @@ export default function App() {
         onUpdateQuantity={handleUpdateCartQuantity}
         onRemoveItem={handleRemoveCartItem}
         onClearCart={() => setCartItems([])}
+        onCheckout={() => {
+          setIsCartOpen(false);
+          setViewMode('checkout');
+        }}
       />
 
       {/* Standalone Right-Side Contact Drawer */}
@@ -1466,22 +2108,114 @@ export default function App() {
 
 
 
+      {/* SIZE GUIDE MODAL */}
+      <AnimatePresence>
+        {isSizeGuideOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.5 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsSizeGuideOpen(false)}
+              className="fixed inset-0 bg-black z-[100]"
+            />
+
+            {/* Modal Card */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-white border border-neutral-200 text-neutral-900 w-full max-w-lg p-6 sm:p-8 z-[101] shadow-2xl relative space-y-6 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex justify-between items-center border-b border-neutral-200 pb-4">
+                <div className="flex items-center gap-2">
+                  <Ruler className="w-5 h-5 text-neutral-900" />
+                  <h3 className="font-display font-bold text-lg tracking-wider text-neutral-900 uppercase">
+                    ATELIER SIZE GUIDE
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setIsSizeGuideOpen(false)}
+                  className="p-1 text-neutral-400 hover:text-black transition cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <p className="text-xs font-sans text-neutral-600 leading-relaxed">
+                All measurements are listed in inches. Our tailored garments are crafted with a modern structured fit.
+              </p>
+
+              {/* Size Chart Table */}
+              <div className="overflow-x-auto border border-neutral-200">
+                <table className="w-full text-xs font-sans text-left border-collapse">
+                  <thead>
+                    <tr className="bg-neutral-100 text-neutral-900 font-mono text-[11px] tracking-wider uppercase border-b border-neutral-200">
+                      <th className="p-3 border-r border-neutral-200">Size</th>
+                      <th className="p-3 border-r border-neutral-200">Chest</th>
+                      <th className="p-3 border-r border-neutral-200">Waist</th>
+                      <th className="p-3">Length</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200 font-mono text-neutral-700">
+                    <tr>
+                      <td className="p-3 font-bold border-r border-neutral-200">XS</td>
+                      <td className="p-3 border-r border-neutral-200">34 - 36"</td>
+                      <td className="p-3 border-r border-neutral-200">28 - 30"</td>
+                      <td className="p-3">27.5"</td>
+                    </tr>
+                    <tr>
+                      <td className="p-3 font-bold border-r border-neutral-200">S</td>
+                      <td className="p-3 border-r border-neutral-200">36 - 38"</td>
+                      <td className="p-3 border-r border-neutral-200">30 - 32"</td>
+                      <td className="p-3">28.5"</td>
+                    </tr>
+                    <tr>
+                      <td className="p-3 font-bold border-r border-neutral-200">M</td>
+                      <td className="p-3 border-r border-neutral-200">38 - 40"</td>
+                      <td className="p-3 border-r border-neutral-200">32 - 34"</td>
+                      <td className="p-3">29.5"</td>
+                    </tr>
+                    <tr>
+                      <td className="p-3 font-bold border-r border-neutral-200">L</td>
+                      <td className="p-3 border-r border-neutral-200">40 - 42"</td>
+                      <td className="p-3 border-r border-neutral-200">34 - 36"</td>
+                      <td className="p-3">30.5"</td>
+                    </tr>
+                    <tr>
+                      <td className="p-3 font-bold border-r border-neutral-200">XL</td>
+                      <td className="p-3 border-r border-neutral-200">42 - 44"</td>
+                      <td className="p-3 border-r border-neutral-200">36 - 38"</td>
+                      <td className="p-3">31.5"</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="bg-neutral-50 p-4 border border-neutral-200 text-xs font-sans text-neutral-600 space-y-1">
+                <div className="font-bold text-neutral-900 font-mono uppercase text-[11px]">How to measure:</div>
+                <p>• <strong>Chest:</strong> Measure around the fullest part of your chest, keeping tape horizontal.</p>
+                <p>• <strong>Waist:</strong> Measure around your natural waistline, keeping tape comfortable.</p>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Unified Left Navigation Drawer */}
       <NavigationDrawer
+        products={productsCatalog}
         isOpen={isNavDrawerOpen}
         onClose={() => setIsNavDrawerOpen(false)}
         activeTab={navDrawerTab}
         setActiveTab={setNavDrawerTab}
         onSelectCategoryAndPage={handleSelectCategoryAndPage}
-        onSelectProduct={(product) => {
-          setSelectedProduct(product);
-          setViewMode('product');
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        }}
+        onSelectProduct={handleSelectProduct}
         onOpenStoreModal={() => handleOpenInfoPage('store')}
         onOpenMeetModal={() => handleOpenInfoPage('story')}
         user={user}
-        onOpenAccount={() => { setViewMode('account'); setIsNavDrawerOpen(false); }}
+        onOpenAccount={handleOpenAccountPage}
         onOpenContact={() => { setIsContactOpen(true); setIsNavDrawerOpen(false); }}
       />
     </div>

@@ -40,3 +40,19 @@ html, body {
 .editor-outline {
   transition: all 0.2s ease-in-out;
 }
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #f4f3f0 25%, #eae8e2 50%, #f4f3f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+

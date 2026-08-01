@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Heart, ShoppingBag, Check, Shield, Globe, Star, Sparkles } from 'lucide-react';
+import { X, Heart, ShoppingBag, Check, Shield, Globe, Star, Sparkles, Ruler } from 'lucide-react';
 import { Product } from '../data';
 
 interface ProductDetailModalProps {
@@ -27,19 +27,25 @@ export function ProductDetailModal({
 }: ProductDetailModalProps) {
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
+  const [sizeError, setSizeError] = useState(false);
   const [added, setAdded] = useState(false);
 
   // Set default selection when product changes
   useEffect(() => {
     if (product) {
-      setSelectedSize(product.sizes[0] || 'M');
+      setSelectedSize(''); // Do not preselect size
       setSelectedColor(product.colors[0] || 'Default');
+      setSizeError(false);
       setAdded(false);
     }
   }, [product]);
 
   const handleAddClick = () => {
     if (!product) return;
+    if (!selectedSize) {
+      setSizeError(true);
+      return;
+    }
     onAddToCart(product, selectedSize, selectedColor);
     setAdded(true);
     setTimeout(() => {
@@ -115,49 +121,82 @@ export function ProductDetailModal({
                   </p>
 
                   {/* Attributes Configuration */}
-                  <div className="space-y-4 mb-6">
+                  <div className="space-y-5 mb-6">
                     {/* Size selector */}
-                    <div>
-                      <div className="flex justify-between text-[10px] font-mono text-neutral-500 uppercase font-bold mb-2">
-                        <span>SELECT SIZE</span>
-                        <span className="text-neutral-400">SIZING RUNS LOOSE</span>
+                    <div className="space-y-2.5">
+                      <div className="flex justify-between items-center text-[11px] font-sans font-bold tracking-widest text-neutral-900 uppercase">
+                        <span>SIZE: {selectedSize ? selectedSize : (sizeError ? <span className="text-red-600 font-bold">SELECT A SIZE</span> : '')}</span>
+                        <span className="flex items-center gap-1 text-[11px] font-sans text-neutral-800 hover:text-black font-semibold underline cursor-pointer">
+                          <Ruler className="w-3.5 h-3.5" /> Size Guide
+                        </span>
                       </div>
-                      <div className="flex gap-2 flex-wrap">
-                        {product.sizes.map((sz) => (
-                          <button
-                            key={sz}
-                            onClick={() => setSelectedSize(sz)}
-                            className={`px-3 py-2 border text-xs font-mono font-medium rounded-none transition cursor-pointer ${
-                              selectedSize === sz
-                                ? 'bg-black text-white border-black'
-                                : 'bg-transparent text-neutral-700 border-neutral-200 hover:border-neutral-400'
-                            }`}
-                          >
-                            {sz}
-                          </button>
-                        ))}
+
+                      {/* Circular Size Buttons */}
+                      <div className="flex gap-2.5 flex-wrap items-center">
+                        {product.sizes.map((sz) => {
+                          const isSelected = selectedSize === sz;
+                          return (
+                            <button
+                              key={sz}
+                              type="button"
+                              onClick={() => {
+                                setSelectedSize(sz);
+                                setSizeError(false);
+                              }}
+                              className={`w-11 h-11 rounded-full border flex items-center justify-center font-sans text-xs transition-all duration-200 cursor-pointer ${
+                                isSelected
+                                  ? 'border-2 border-black bg-white text-black font-bold shadow-sm scale-105'
+                                  : sizeError
+                                  ? 'border-red-400 bg-red-50/40 text-neutral-900 hover:border-black font-medium'
+                                  : 'border-neutral-300 bg-white text-neutral-900 hover:border-black font-medium'
+                              }`}
+                            >
+                              {sz}
+                            </button>
+                          );
+                        })}
                       </div>
+
+                      {sizeError && (
+                        <div className="p-2 bg-red-50 border border-red-200 text-red-700 text-[11px] font-mono font-medium">
+                          PLEASE SELECT A SIZE BEFORE ADDING TO BAG.
+                        </div>
+                      )}
                     </div>
 
                     {/* Color Options */}
-                    <div>
-                      <div className="text-[10px] font-mono text-neutral-500 uppercase font-bold mb-2 text-left">
-                        SELECT COLORWAY
+                    <div className="space-y-2.5">
+                      <div className="text-[11px] font-sans font-bold tracking-widest text-neutral-900 uppercase text-left">
+                        COLOR: {selectedColor.toUpperCase()}
                       </div>
-                      <div className="flex gap-2 flex-wrap">
-                        {product.colors.map((color) => (
-                          <button
-                            key={color}
-                            onClick={() => setSelectedColor(color)}
-                            className={`px-3 py-1.5 border text-xs font-mono rounded-none transition cursor-pointer ${
-                              selectedColor === color
-                                ? 'bg-black text-white border-black'
-                                : 'bg-neutral-50 text-neutral-600 border-neutral-200 hover:border-neutral-400'
-                            }`}
-                          >
-                            {color}
-                          </button>
-                        ))}
+                      <div className="flex gap-2.5 flex-wrap items-center">
+                        {product.colors.map((color, idx) => {
+                          const thumbImg = product.images?.[idx] || product.images?.[0] || product.image;
+                          const isSelected = selectedColor === color;
+                          return (
+                            <button
+                              key={color}
+                              type="button"
+                              onClick={() => setSelectedColor(color)}
+                              className={`w-14 h-16 border overflow-hidden transition-all duration-200 cursor-pointer relative bg-neutral-100 ${
+                                isSelected
+                                  ? 'border-2 border-black shadow-md ring-1 ring-black/10'
+                                  : 'border-neutral-200 hover:border-neutral-400 opacity-75 hover:opacity-100'
+                              }`}
+                              title={color}
+                            >
+                              <img
+                                src={thumbImg}
+                                alt={color}
+                                className="w-full h-full object-cover"
+                                referrerPolicy="no-referrer"
+                              />
+                              {isSelected && (
+                                <div className="absolute inset-0 border-2 border-black pointer-events-none" />
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>

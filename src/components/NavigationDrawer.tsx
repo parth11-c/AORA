@@ -9,11 +9,12 @@ import { Search, X, ChevronRight, Sparkles } from 'lucide-react';
 import { Product, PRODUCTS } from '../data';
 
 interface NavigationDrawerProps {
+  products?: Product[];
   isOpen: boolean;
   onClose: () => void;
   activeTab: 'shop' | 'about' | 'search';
   setActiveTab: (tab: 'shop' | 'about' | 'search') => void;
-  onSelectCategoryAndPage: (cat: 'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival') => void;
+  onSelectCategoryAndPage: (cat: 'all' | 'men' | 'women' | 'accessories' | 'featured' | 'new-arrival') => void;
   onSelectProduct: (product: Product) => void;
   onOpenStoreModal?: () => void;
   onOpenMeetModal?: () => void;
@@ -24,6 +25,7 @@ interface NavigationDrawerProps {
 }
 
 export function NavigationDrawer({
+  products,
   isOpen,
   onClose,
   activeTab,
@@ -64,12 +66,13 @@ export function NavigationDrawer({
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const normalized = searchQuery.toLowerCase();
-    return PRODUCTS.filter(p =>
+    const list = products || PRODUCTS;
+    return list.filter(p =>
       p.name.toLowerCase().includes(normalized) ||
       p.category.toLowerCase().includes(normalized) ||
       (p.description && p.description.toLowerCase().includes(normalized))
     );
-  }, [searchQuery]);
+  }, [searchQuery, products]);
 
   // Reset search query when drawer is closed or switched
   useEffect(() => {
@@ -168,12 +171,12 @@ export function NavigationDrawer({
                     >
                       <button
                         onClick={() => {
-                          onSelectCategoryAndPage('rings');
+                          onSelectCategoryAndPage('all');
                           onClose();
                         }}
                         className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
-                        T-Bars
+                        All Products
                       </button>
 
                       <button
@@ -198,33 +201,35 @@ export function NavigationDrawer({
 
                       <button
                         onClick={() => {
-                          onSelectCategoryAndPage('all');
+                          onSelectCategoryAndPage('men');
                           onClose();
                         }}
                         className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
-                        Jewelry
+                        Men
                       </button>
 
                       <button
                         onClick={() => {
-                          onSelectCategoryAndPage('earrings');
+                          onSelectCategoryAndPage('women');
                           onClose();
                         }}
                         className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
-                        High Jewelry
+                        Women
                       </button>
 
                       <button
                         onClick={() => {
-                          onSelectCategoryAndPage('featured');
+                          onSelectCategoryAndPage('accessories');
                           onClose();
                         }}
                         className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
-                        Aora's Favourites
+                        Accessories
                       </button>
+
+
                     </motion.div>
                   )}
 
@@ -245,7 +250,7 @@ export function NavigationDrawer({
                         }}
                         className="text-[15px] sm:text-[16px] font-sans font-normal tracking-wide text-neutral-900 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer py-0.5"
                       >
-                        Meet Aora
+                        Meet Aoros
                       </button>
 
                       <button
@@ -311,22 +316,22 @@ export function NavigationDrawer({
                           </h3>
                           <div className="flex flex-col space-y-3.5">
                             <button
-                              onClick={() => handleTrendingClick('Huggies')}
+                              onClick={() => handleTrendingClick('Blazer')}
                               className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer"
                             >
-                              Huggies
+                              Blazers
                             </button>
                             <button
-                              onClick={() => handleTrendingClick('Climber')}
+                              onClick={() => handleTrendingClick('Coat')}
                               className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer"
                             >
-                              Climber
+                              Coats
                             </button>
                             <button
-                              onClick={() => handleTrendingClick('Pavé')}
+                              onClick={() => handleTrendingClick('Linen')}
                               className="text-[12px] sm:text-[12.5px] font-sans font-semibold uppercase tracking-[0.18em] text-neutral-800 hover:text-[#B58A3D] transition-colors duration-300 text-left cursor-pointer"
                             >
-                              Pavé
+                              Linen
                             </button>
                           </div>
                         </div>
@@ -344,7 +349,7 @@ export function NavigationDrawer({
                                 No allocations found
                               </p>
                               <p className="text-[11.5px] font-light mt-1 max-w-[200px] mx-auto text-neutral-500">
-                                Try searching for "Huggies", "Ring", "Climber", or "Ear Cuff".
+                                Try searching for "Blazer", "Coat", "Linen", or "Silk".
                               </p>
                             </div>
                           ) : (
@@ -387,15 +392,6 @@ export function NavigationDrawer({
                 </AnimatePresence>
               </div>
 
-              {/* Bottom Subtle Brand Footnote (fallback/brand credit) */}
-              <div id="drawer-brand-footnote" className="pt-6 border-t border-neutral-105/30 flex flex-col items-start space-y-1 mt-8">
-                <span className="font-display text-sm tracking-[0.25em] uppercase text-neutral-900 font-normal">
-                  AORA
-                </span>
-                <span className="text-[8px] font-mono text-neutral-400 uppercase tracking-widest">
-                  Fine Jewelry Atelier • EST. 2026
-                </span>
-              </div>
             </div>
 
             {/* Pinned Drawer Footer (Account on bottom-left, Contact Us on bottom-right) */}

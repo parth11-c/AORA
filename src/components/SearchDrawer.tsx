@@ -140,8 +140,8 @@ export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerP
                         <p className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest">
                           NO COUTURE ALLOCATIONS RETRIEVED
                         </p>
-                        <p className="text-[11px] text-neutral-505 font-light max-w-xs mx-auto">
-                          Double-check spelling or seek general terms like "silk" or "gold" or "men".
+                        <p className="text-[11px] text-neutral-550 font-light max-w-xs mx-auto">
+                          Double-check spelling or seek general terms like "silk" or "linen" or "men".
                         </p>
                       </div>
                     ) : (

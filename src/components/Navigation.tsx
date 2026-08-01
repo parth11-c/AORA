@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Menu, Search, Heart, ShoppingBag } from 'lucide-react';
 
 interface NavigationProps {
@@ -15,7 +15,7 @@ interface NavigationProps {
   onGoHome: () => void;
   onScrollToFit: () => void;
   activeCategory: string;
-  onSelectCategory: (category: 'all' | 'rings' | 'earrings' | 'ear-cuffs' | 'featured' | 'new-arrival') => void;
+  onSelectCategory: (category: 'all' | 'men' | 'women' | 'accessories' | 'featured' | 'new-arrival') => void;
   onOpenAccount: () => void;
   isHome: boolean;
   user: { name: string; email: string; } | null;
@@ -48,10 +48,43 @@ export function Navigation({
   navDrawerTab = 'shop'
 }: NavigationProps) {
   const isDarkHeader = isHome;
+  const [isVisible, setIsVisible] = useState(true);
+  const [lastScrollY, setLastScrollY] = useState(0);
+
+  useEffect(() => {
+    if (!isHome) {
+      setIsVisible(true);
+      return;
+    }
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+
+      if (currentScrollY <= 10) {
+        setIsVisible(true);
+        setLastScrollY(currentScrollY);
+        return;
+      }
+
+      if (Math.abs(currentScrollY - lastScrollY) < 10) return;
+
+      if (currentScrollY > lastScrollY) {
+        setIsVisible(false);
+      } else {
+        setIsVisible(true);
+      }
+      setLastScrollY(currentScrollY);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [lastScrollY, isHome]);
 
   return (
     <div 
-      className={`fixed top-0 left-0 right-0 h-20 md:h-[84px] z-50 md:z-[60] transition-all duration-300 pointer-events-none ${
+      className={`fixed top-0 left-0 right-0 h-20 md:h-[84px] z-50 md:z-[60] transition-all duration-300 transform ${
+        isHome && !isVisible ? '-translate-y-full' : 'translate-y-0'
+      } pointer-events-none ${
         isDarkHeader 
           ? 'bg-gradient-to-b from-black/55 via-black/20 to-transparent border-0 shadow-none' 
           : 'bg-white border-b border-neutral-100 shadow-xs'
@@ -143,7 +176,7 @@ export function Navigation({
               isDarkHeader && !isNavDrawerOpen ? 'text-white' : 'text-neutral-950'
             }`}
           >
-            AORA
+            AOROS
           </button>
         </div>
 

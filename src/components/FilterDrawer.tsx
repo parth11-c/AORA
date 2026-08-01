@@ -218,9 +218,9 @@ export function FilterDrawer({
                   <div className="mt-4 pl-0.5 space-y-3.5">
                     {[
                       { key: 'all', label: 'All Categories' },
-                      { key: 'rings', label: 'Rings (T-Bars)' },
-                      { key: 'earrings', label: 'Earrings' },
-                      { key: 'ear-cuffs', label: 'Ear Cuffs' },
+                      { key: 'men', label: 'Men' },
+                      { key: 'women', label: 'Women' },
+                      { key: 'accessories', label: 'Accessories' },
                       { key: 'featured', label: 'Featured Collection' },
                       { key: 'new-arrival', label: 'New Arrivals' },
                     ].map((cat) => (
