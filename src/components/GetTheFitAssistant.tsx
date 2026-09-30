@@ -9,6 +9,7 @@ import { ArrowRight, Sparkles, Scale, Info, Check, ShoppingCart, Ruler } from 'l
 import { ModelFit, Product, PRODUCTS } from '../data';
 
 interface GetTheFitAssistantProps {
+  products?: Product[];
   isOpen: boolean;
   onClose: () => void;
   fit: ModelFit | null;
@@ -22,6 +23,7 @@ const VIBE_OPTIONS = [
 ];
 
 export function GetTheFitAssistant({
+  products,
   isOpen,
   onClose,
   fit,
@@ -36,8 +38,9 @@ export function GetTheFitAssistant({
   const [addedSuccess, setAddedSuccess] = useState(false);
 
   // Retrieve products in this fit
+  const catalogList = products || PRODUCTS;
   const fitProducts = fit 
-    ? PRODUCTS.filter((p) => fit.itemIds.includes(p.id))
+    ? catalogList.filter((p) => fit.itemIds.includes(p.id))
     : [];
 
   // Reset inputs when fit changes

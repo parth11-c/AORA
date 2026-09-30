@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { Product, PRODUCTS as initialProducts } from '../data';
 import { Order, OrderStatus } from '../types/account';
-import { saveProductToFirestore, deleteProductFromFirestore } from '../services/firebaseService';
+import { saveProductToFirestore, deleteProductFromFirestore, seedInitialProductsToFirestore, seedOrdersToFirestore } from '../services/firebaseService';
 
 
 export interface AdminViewProps {
@@ -59,38 +59,7 @@ interface CustomerRecord {
   joinedDate: string;
 }
 
-const INITIAL_CUSTOMERS: CustomerRecord[] = [
-  {
-    id: 'CUST-101',
-    name: 'Gauri Bhende',
-    email: 'parthbhende07@gmail.com',
-    city: 'Mumbai',
-    totalOrders: 3,
-    totalSpent: 87400,
-    memberTier: 'AORA Private VIP Atelier',
-    joinedDate: 'Jan 2026'
-  },
-  {
-    id: 'CUST-102',
-    name: 'Alexander Vance',
-    email: 'alex.vance@couture.com',
-    city: 'London',
-    totalOrders: 5,
-    totalSpent: 194000,
-    memberTier: 'AORA Private Atelier',
-    joinedDate: 'Nov 2025'
-  },
-  {
-    id: 'CUST-103',
-    name: 'Sophia Lauren',
-    email: 'sophia.l@fashion.fr',
-    city: 'Paris',
-    totalOrders: 2,
-    totalSpent: 62000,
-    memberTier: 'Atelier Member',
-    joinedDate: 'Feb 2026'
-  }
-];
+const INITIAL_CUSTOMERS: CustomerRecord[] = [];
 
 interface InquiryTicket {
   id: string;
@@ -103,28 +72,7 @@ interface InquiryTicket {
   status: 'Open' | 'In Progress' | 'Resolved';
 }
 
-const INITIAL_INQUIRIES: InquiryTicket[] = [
-  {
-    id: 'TICK-901',
-    customerName: 'Gauri Bhende',
-    email: 'parthbhende07@gmail.com',
-    orderId: 'AT-98421',
-    subject: 'Sizing Fitting Adjustment Request',
-    message: 'Could you confirm if the Tailored Wool Blazer sleeve length can be altered by 0.5 inches before courier dispatch?',
-    date: 'Today, 10:15 AM',
-    status: 'Open'
-  },
-  {
-    id: 'TICK-902',
-    customerName: 'Alexander Vance',
-    email: 'alex.vance@couture.com',
-    orderId: 'AT-89102',
-    subject: 'Express Air Courier Slot Request',
-    message: 'Please arrange evening delivery between 6 PM - 8 PM at primary residence.',
-    date: 'Yesterday',
-    status: 'In Progress'
-  }
-];
+const INITIAL_INQUIRIES: InquiryTicket[] = [];
 
 export function AdminView({
   products,
@@ -148,6 +96,32 @@ export function AdminView({
       setCatalog(products);
     }
   }, [products]);
+
+  const dynamicCustomers = React.useMemo(() => {
+    const map = new Map<string, CustomerRecord>();
+    (orders || []).forEach(ord => {
+      const email = (ord as any).userEmail || ord.shippingAddress?.recipient || 'client@aoros.com';
+      const name = ord.shippingAddress?.recipient || email.split('@')[0];
+      const city = ord.shippingAddress?.city || 'Mumbai';
+      const existing = map.get(email);
+      if (existing) {
+        existing.totalOrders += 1;
+        existing.totalSpent += ord.total;
+      } else {
+        map.set(email, {
+          id: `CUST-${map.size + 101}`,
+          name: name,
+          email: email,
+          city: city,
+          totalOrders: 1,
+          totalSpent: ord.total,
+          memberTier: ord.total > 150000 ? 'AORA Private VIP Atelier' : 'AORA Private Atelier',
+          joinedDate: ord.date || '2026'
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [orders]);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [newProductModal, setNewProductModal] = useState(false);
   const [imageInputMode, setImageInputMode] = useState<'upload' | 'url'>('upload');
@@ -325,15 +299,25 @@ export function AdminView({
       <header className="sticky top-0 z-40 bg-neutral-950 text-white border-b border-neutral-800 shadow-md">
         <div className="max-w-[1400px] mx-auto px-6 md:px-12 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-emerald-400" />
-              <span className="font-display font-light text-xl tracking-[0.2em] uppercase text-white">
-                AOROS <span className="text-xs font-mono tracking-widest text-neutral-400 uppercase font-bold pl-1">ATELIER ADMIN</span>
-              </span>
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-bold text-xs font-mono uppercase">
+                A
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-display font-light text-xl tracking-[0.2em] uppercase text-white">
+                    AOROS <span className="text-xs font-mono tracking-widest text-neutral-400 uppercase font-bold pl-1">ATELIER ADMIN</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[9px] font-mono font-bold uppercase rounded-none">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                    Live Vault Session
+                  </span>
+                </div>
+                <p className="text-[10px] font-mono text-neutral-400">
+                  Authenticated: Master Atelier Director (admin@aora.com)
+                </p>
+              </div>
             </div>
-            <span className="hidden md:inline-block text-[10px] font-mono uppercase bg-neutral-850 px-2.5 py-1 text-neutral-300 border border-neutral-750">
-              PORTAL v2.4
-            </span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -341,7 +325,7 @@ export function AdminView({
               onClick={onSwitchToStorefront}
               className="px-3.5 py-2 bg-neutral-850 hover:bg-neutral-750 text-white text-[11px] font-sans font-bold tracking-wider uppercase transition cursor-pointer border border-neutral-700 flex items-center gap-1.5"
             >
-              <ShoppingBag className="w-3.5 h-3.5" />
+              <ShoppingBag className="w-3.5 h-3.5 text-neutral-400" />
               View Storefront
             </button>
 
@@ -542,16 +526,32 @@ export function AdminView({
                 </p>
               </div>
 
-              {/* SEARCH INPUT */}
-              <div className="relative max-w-sm w-full">
-                <input
-                  type="text"
-                  value={orderSearchQuery}
-                  onChange={(e) => setOrderSearchQuery(e.target.value)}
-                  placeholder="Search order #, customer, or garment..."
-                  className="w-full bg-white border border-neutral-300 py-2.5 pl-9 pr-4 text-xs font-sans focus:outline-none focus:border-black"
-                />
-                <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              {/* SEARCH & SYNC CONTROLS */}
+              <div className="flex items-center gap-3 max-w-md w-full">
+                <button
+                  onClick={async () => {
+                    try {
+                      alert("Syncing orders to Cloud Firestore...");
+                      await seedOrdersToFirestore(orders);
+                      alert("Successfully synced all orders to Cloud Firestore!");
+                    } catch (err: any) {
+                      alert(`Sync Note: ${err.message || 'Check Firestore Rules in Firebase Console.'}`);
+                    }
+                  }}
+                  className="px-3 py-2.5 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 text-neutral-800 font-sans text-xs font-bold uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5 flex-shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> Sync Orders
+                </button>
+                <div className="relative w-full">
+                  <input
+                    type="text"
+                    value={orderSearchQuery}
+                    onChange={(e) => setOrderSearchQuery(e.target.value)}
+                    placeholder="Search order #, customer, or garment..."
+                    className="w-full bg-white border border-neutral-300 py-2.5 pl-9 pr-4 text-xs font-sans focus:outline-none focus:border-black"
+                  />
+                  <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                </div>
               </div>
             </div>
 
@@ -669,16 +669,33 @@ export function AdminView({
                   GARMENT CATALOG & INVENTORY
                 </h2>
                 <p className="text-xs text-neutral-500 font-light pt-0.5">
-                  Update pricing, stock availability, and introduce new atelier garments.
+                  Update pricing, stock availability, and introduce new atelier garments to Cloud Firestore.
                 </p>
               </div>
 
-              <button
-                onClick={handleOpenNewProductModal}
-                className="px-4 py-2.5 bg-neutral-950 hover:bg-neutral-850 text-white font-sans text-xs font-bold uppercase tracking-wider transition cursor-pointer flex items-center gap-2 self-start"
-              >
-                <Plus className="w-4 h-4" /> Add New Atelier Garment
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={async () => {
+                    try {
+                      alert("Syncing catalog to Cloud Firestore...");
+                      await seedInitialProductsToFirestore(catalog);
+                      alert("Successfully synced all catalog products to Cloud Firestore!");
+                    } catch (err: any) {
+                      alert(`Sync Note: ${err.message || 'Check Firestore Rules in Firebase Console.'}`);
+                    }
+                  }}
+                  className="px-3.5 py-2.5 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 text-neutral-800 font-sans text-xs font-bold uppercase tracking-wider transition cursor-pointer flex items-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4 text-emerald-600" /> Sync All to Cloud Firestore
+                </button>
+
+                <button
+                  onClick={handleOpenNewProductModal}
+                  className="px-4 py-2.5 bg-neutral-950 hover:bg-neutral-850 text-white font-sans text-xs font-bold uppercase tracking-wider transition cursor-pointer flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" /> Add New Atelier Garment
+                </button>
+              </div>
             </div>
 
             {/* CATALOG GRID */}
@@ -795,20 +812,28 @@ export function AdminView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-200">
-                  {INITIAL_CUSTOMERS.map(cust => (
-                    <tr key={cust.id} className="hover:bg-neutral-50/70 transition">
-                      <td className="p-4 font-bold text-neutral-950">{cust.name}</td>
-                      <td className="p-4 text-neutral-600">{cust.email}</td>
-                      <td className="p-4 font-mono">{cust.city}</td>
-                      <td className="p-4 font-mono font-bold text-neutral-950">{cust.totalOrders}</td>
-                      <td className="p-4 font-mono font-bold text-neutral-950">₹{cust.totalSpent.toLocaleString()}</td>
-                      <td className="p-4">
-                        <span className="px-2.5 py-1 text-[10px] font-mono font-bold uppercase bg-neutral-950 text-white">
-                          {cust.memberTier}
-                        </span>
+                  {dynamicCustomers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="p-8 text-center text-neutral-500 font-mono text-xs">
+                        No registered client order records found yet. Client accounts will appear live as orders are placed.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    dynamicCustomers.map(cust => (
+                      <tr key={cust.id} className="hover:bg-neutral-50/70 transition">
+                        <td className="p-4 font-bold text-neutral-950">{cust.name}</td>
+                        <td className="p-4 text-neutral-600">{cust.email}</td>
+                        <td className="p-4 font-mono">{cust.city}</td>
+                        <td className="p-4 font-mono font-bold text-neutral-950">{cust.totalOrders}</td>
+                        <td className="p-4 font-mono font-bold text-neutral-950">₹{cust.totalSpent.toLocaleString()}</td>
+                        <td className="p-4">
+                          <span className="px-2.5 py-1 text-[10px] font-mono font-bold uppercase bg-neutral-950 text-white">
+                            {cust.memberTier}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

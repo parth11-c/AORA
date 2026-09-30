@@ -102,6 +102,22 @@ export async function saveProductToFirestore(product: Product) {
   }
 }
 
+export async function seedInitialProductsToFirestore(products: Product[]) {
+  try {
+    for (const prod of products) {
+      const prodRef = doc(db, PRODUCTS_COLLECTION, prod.id);
+      await setDoc(prodRef, {
+        ...prod,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+    }
+    console.log("Seeded initial catalog to Cloud Firestore successfully");
+  } catch (error) {
+    console.error("Error seeding initial catalog to Cloud Firestore:", error);
+    throw error;
+  }
+}
+
 export async function deleteProductFromFirestore(productId: string) {
   try {
     const prodRef = doc(db, PRODUCTS_COLLECTION, productId);
@@ -148,7 +164,7 @@ export function subscribeUserOrders(userEmail: string, callback: (orders: Order[
   return onSnapshot(colRef, (snapshot) => {
     const userOrders: Order[] = snapshot.docs
       .map(d => ({ id: d.id, ...d.data() } as Order & { userEmail?: string }))
-      .filter(o => !o.userEmail || o.userEmail.toLowerCase() === userEmail.toLowerCase());
+      .filter(o => o.userEmail && o.userEmail.toLowerCase() === userEmail.toLowerCase());
     
     callback(userOrders);
   }, (error) => {
@@ -156,6 +172,45 @@ export function subscribeUserOrders(userEmail: string, callback: (orders: Order[
     callback([]);
   });
 }
+
+// ==========================================
+// 4. USER PROFILE PERSISTENCE SERVICES
+// ==========================================
+
+const USERS_COLLECTION = "users";
+
+export function subscribeUserProfile(uid: string, callback: (data: any) => void) {
+  if (!uid) {
+    callback(null);
+    return () => {};
+  }
+
+  const userRef = doc(db, USERS_COLLECTION, uid);
+  return onSnapshot(userRef, (docSnap) => {
+    if (docSnap.exists()) {
+      callback(docSnap.data());
+    } else {
+      callback(null);
+    }
+  }, (err) => {
+    console.error("Error subscribing to user profile:", err);
+    callback(null);
+  });
+}
+
+export async function saveUserProfileToFirestore(uid: string, profileData: any) {
+  if (!uid) return;
+  try {
+    const userRef = doc(db, USERS_COLLECTION, uid);
+    await setDoc(userRef, {
+      ...profileData,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+  } catch (err) {
+    console.error("Error saving user profile to Firestore:", err);
+  }
+}
+
 
 // Save a real placed order to Firestore using ACID compliant transaction
 export async function saveOrderToFirestore(order: Order, userEmail?: string) {
@@ -169,6 +224,23 @@ export async function saveOrderToFirestore(order: Order, userEmail?: string) {
   await runTransaction(db, async (transaction) => {
     transaction.set(orderRef, payload);
   });
+}
+
+export async function seedOrdersToFirestore(ordersList: Order[]) {
+  try {
+    for (const ord of ordersList) {
+      const orderRef = doc(db, ORDERS_COLLECTION, ord.id);
+      await setDoc(orderRef, {
+        ...ord,
+        userEmail: (ord as any).userEmail || ord.shippingAddress?.recipient || '',
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+    }
+    console.log("Seeded orders to Cloud Firestore successfully");
+  } catch (error) {
+    console.error("Error seeding orders to Cloud Firestore:", error);
+    throw error;
+  }
 }
 
 // Update order status live in Firestore using ACID compliant transaction

@@ -30,6 +30,7 @@ const formatINR = (price: number) => {
 
 interface CheckoutViewProps {
   cartItems: CartItem[];
+  user?: { name: string; email: string; uid?: string } | null;
   onUpdateQuantity: (cartItemId: string, delta: number) => void;
   onRemoveItem: (cartItemId: string) => void;
   onClearCart: () => void;
@@ -74,6 +75,7 @@ const TESTIMONIALS = [
 
 export function CheckoutView({
   cartItems,
+  user,
   onUpdateQuantity,
   onRemoveItem,
   onClearCart,
@@ -86,11 +88,11 @@ export function CheckoutView({
   const [createdOrderId, setCreatedOrderId] = useState<string>('');
 
   // Form State
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(user?.email || '');
   const [emailNews, setEmailNews] = useState(true);
   const [country, setCountry] = useState('India');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  const [firstName, setFirstName] = useState(user?.name ? user.name.split(' ')[0] : '');
+  const [lastName, setLastName] = useState(user?.name && user.name.split(' ').length > 1 ? user.name.split(' ').slice(1).join(' ') : '');
   const [company, setCompany] = useState('');
   const [address, setAddress] = useState('');
   const [apartment, setApartment] = useState('');
@@ -99,6 +101,19 @@ export function CheckoutView({
   const [pinCode, setPinCode] = useState('');
   const [phone, setPhone] = useState('');
   const [textNews, setTextNews] = useState(false);
+
+  // Auto-fill logged in user details when available
+  useEffect(() => {
+    if (user) {
+      if (user.email && !email) setEmail(user.email);
+      if (user.name) {
+        const parts = user.name.split(' ');
+        if (!firstName) setFirstName(parts[0] || '');
+        if (!lastName && parts.length > 1) setLastName(parts.slice(1).join(' '));
+      }
+    }
+  }, [user]);
+
   
   // Payment States
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'shoppay'>('card');
@@ -231,9 +246,10 @@ export function CheckoutView({
       setIsSubmitting(false);
       setIsOrderComplete(true);
 
-      const newOrderObj: Order = {
+      const newOrderObj: Order & { userEmail?: string } = {
         id: newOrderId,
         date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+        userEmail: user?.email || email,
         status: 'In Atelier Production',
         trackingNumber: `AORA-EXPRESS-${newOrderId.replace('AT-', '')}`,
         carrier: 'AORA Concierge Direct Express',

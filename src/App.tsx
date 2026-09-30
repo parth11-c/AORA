@@ -90,11 +90,22 @@ export default function App() {
   const [gridCols, setGridCols] = useState<4 | 2>(4);
   const [infoSubPage, setInfoSubPage] = useState<'story' | 'store' | 'shipping' | 'terms' | 'returns' | 'privacy'>('story');
   
-  // Dynamic Catalog loaded live from Firebase Firestore
-  const [productsCatalog, setProductsCatalog] = useState<Product[]>(PRODUCTS);
+  // Dynamic Catalog loaded live from Firebase Firestore & LocalStorage
+  const [productsCatalog, setProductsCatalog] = useState<Product[]>(() => {
+    const localSaved = localStorage.getItem('aora_products_catalog');
+    if (localSaved) {
+      try {
+        const parsed = JSON.parse(localSaved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) {
+        console.error("Error parsing local products catalog:", e);
+      }
+    }
+    return PRODUCTS;
+  });
   
   // Firebase Authenticated user state
-  const [user, setUser] = useState<{ name: string; email: string; } | null>(null);
+  const [user, setUser] = useState<{ name: string; email: string; uid?: string; } | null>(null);
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(() => localStorage.getItem('aora_admin_logged_in') === 'true');
 
   // Subscribe to Firebase Auth changes
@@ -107,9 +118,17 @@ export default function App() {
 
   // Subscribe to Firebase Firestore Products Catalog
   useEffect(() => {
-    const unsubProd = subscribeProducts((fetched) => {
-      if (fetched && fetched.length > 0) {
-        setProductsCatalog(fetched);
+    const unsubProd = subscribeProducts((fetchedFromFirestore) => {
+      if (fetchedFromFirestore && fetchedFromFirestore.length > 0) {
+        setProductsCatalog(prev => {
+          const map = new Map<string, Product>();
+          PRODUCTS.forEach(p => map.set(p.id, p));
+          prev.forEach(p => map.set(p.id, p));
+          fetchedFromFirestore.forEach(p => map.set(p.id, p));
+          const merged = Array.from(map.values());
+          localStorage.setItem('aora_products_catalog', JSON.stringify(merged));
+          return merged;
+        });
       }
     });
     return () => unsubProd();
@@ -212,10 +231,33 @@ export default function App() {
   const catalogSectionRef = useRef<HTMLDivElement>(null);
   const coreHeroRef = useRef<HTMLDivElement>(null);
 
-  // Initialize cart on mount
+  // Initialize user-isolated cart & wishlist state on mount or user switch
   useEffect(() => {
-    setCartItems([]);
-  }, []);
+    const userKey = user?.uid || user?.email || 'guest';
+    const savedCart = localStorage.getItem(`aora_cart_${userKey}`);
+    const savedWishlist = localStorage.getItem(`aora_wishlist_${userKey}`);
+    if (savedCart) {
+      try { setCartItems(JSON.parse(savedCart)); } catch (e) { setCartItems([]); }
+    } else {
+      setCartItems([]);
+    }
+    if (savedWishlist) {
+      try { setWishlist(JSON.parse(savedWishlist)); } catch (e) { setWishlist([]); }
+    } else {
+      setWishlist([]);
+    }
+  }, [user?.uid, user?.email]);
+
+  useEffect(() => {
+    const userKey = user?.uid || user?.email || 'guest';
+    localStorage.setItem(`aora_cart_${userKey}`, JSON.stringify(cartItems));
+  }, [cartItems, user?.uid, user?.email]);
+
+  useEffect(() => {
+    const userKey = user?.uid || user?.email || 'guest';
+    localStorage.setItem(`aora_wishlist_${userKey}`, JSON.stringify(wishlist));
+  }, [wishlist, user?.uid, user?.email]);
+
 
   useEffect(() => {
     if (selectedProduct) {
@@ -643,18 +685,25 @@ export default function App() {
   const handleSaveProduct = async (product: Product) => {
     setProductsCatalog(prev => {
       const idx = prev.findIndex(p => p.id === product.id);
+      let updated: Product[];
       if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = product;
-        return next;
+        updated = [...prev];
+        updated[idx] = product;
+      } else {
+        updated = [product, ...prev];
       }
-      return [product, ...prev];
+      localStorage.setItem('aora_products_catalog', JSON.stringify(updated));
+      return updated;
     });
     await saveProductToFirestore(product).catch(console.error);
   };
 
   const handleDeleteProduct = async (productId: string) => {
-    setProductsCatalog(prev => prev.filter(p => p.id !== productId));
+    setProductsCatalog(prev => {
+      const updated = prev.filter(p => p.id !== productId);
+      localStorage.setItem('aora_products_catalog', JSON.stringify(updated));
+      return updated;
+    });
     await deleteProductFromFirestore(productId).catch(console.error);
   };
 
@@ -666,7 +715,12 @@ export default function App() {
         onUpdateOrderStatus={handleUpdateOrderStatus}
         onSaveProduct={handleSaveProduct}
         onDeleteProduct={handleDeleteProduct}
-        onLogoutAdmin={() => {
+        onLogoutAdmin={async () => {
+          try {
+            await logoutUser();
+          } catch (err) {
+            console.error("Firebase logout error:", err);
+          }
           setIsAdminLoggedIn(false);
           localStorage.removeItem('aora_admin_logged_in');
         }}
@@ -1320,8 +1374,15 @@ export default function App() {
           ) : (
             <AccountView
               user={user}
-              onLogin={(email, name) => setUser({ email, name: name || 'Patron' })}
-              onLogout={() => setUser(null)}
+              onLogin={(email, name, uid) => setUser({ email, name: name || 'Member', uid })}
+              onLogout={async () => {
+                try {
+                  await logoutUser();
+                } catch (err) {
+                  console.error("Firebase Auth logout error:", err);
+                }
+                setUser(null);
+              }}
               onGoHome={handleGoHome}
               wishlist={wishlist}
               onOpenWishlist={() => setIsWishlistOpen(true)}
@@ -1701,6 +1762,7 @@ export default function App() {
       {viewMode === 'checkout' && (
         <CheckoutView
           cartItems={cartItems}
+          user={user}
           onUpdateQuantity={handleUpdateCartQuantity}
           onRemoveItem={handleRemoveCartItem}
           onClearCart={() => setCartItems([])}
@@ -2041,6 +2103,7 @@ export default function App() {
 
       {/* Adaptive Fit Styling Adviser Drawer */}
       <GetTheFitAssistant 
+        products={productsCatalog}
         isOpen={selectedFit !== null}
         onClose={() => setSelectedFit(null)}
         fit={selectedFit}

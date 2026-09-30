@@ -39,7 +39,9 @@ import {
   signInUser, 
   signUpUser, 
   signInWithGoogle, 
-  logoutUser 
+  logoutUser,
+  subscribeUserProfile,
+  saveUserProfileToFirestore
 } from '../services/firebaseService';
 
 import { 
@@ -55,11 +57,12 @@ import {
 interface UserProfile {
   name: string;
   email: string;
+  uid?: string;
 }
 
 export interface AccountViewProps {
   user: UserProfile | null;
-  onLogin: (email: string, name?: string) => void;
+  onLogin: (email: string, name?: string, uid?: string) => void;
   onLogout: () => void;
   onGoHome: () => void;
   wishlist: Product[];
@@ -101,6 +104,8 @@ export function AccountView({
   useEffect(() => {
     if (propOrders) {
       setLocalOrders(propOrders);
+    } else {
+      setLocalOrders([]);
     }
   }, [propOrders]);
   
@@ -126,37 +131,12 @@ export function AccountView({
   const [selectedTrackingOrder, setSelectedTrackingOrder] = useState<Order | null>(null);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
 
-  // Address states
-  const [addresses, setAddresses] = useState<ShippingAddress[]>([
-    {
-      id: '1',
-      label: 'Primary Residence',
-      recipient: 'Gauri Bhende',
-      street: 'Flat 402, Elite Heights, Bandra West',
-      city: 'Mumbai',
-      state: 'Maharashtra',
-      zip: '400050',
-      country: 'India',
-      phone: '+91 98200 12345',
-      isDefault: true
-    },
-    {
-      id: '2',
-      label: 'South Mumbai Office',
-      recipient: 'Gauri Bhende',
-      street: 'Suite 12, Nariman Point Executive Towers',
-      city: 'Mumbai',
-      state: 'Maharashtra',
-      zip: '400021',
-      country: 'India',
-      phone: '+91 98200 54321',
-      isDefault: false
-    }
-  ]);
+  // User Isolated Profile State (Clean defaults, no hardcoded mock profiles)
+  const [addresses, setAddresses] = useState<ShippingAddress[]>([]);
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [newAddr, setNewAddr] = useState({
-    label: '',
-    recipient: '',
+    label: 'Primary Residence',
+    recipient: user?.name || '',
     street: '',
     city: '',
     state: '',
@@ -166,34 +146,19 @@ export function AccountView({
   });
 
   // Payment Methods state
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([
-    {
-      id: 'pm-1',
-      type: 'card',
-      cardBrand: 'Visa',
-      last4: '4242',
-      expiry: '12/28',
-      holderName: 'Gauri Bhende',
-      isDefault: true
-    },
-    {
-      id: 'pm-2',
-      type: 'shoppay',
-      isDefault: false
-    }
-  ]);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [showAddPaymentModal, setShowAddPaymentModal] = useState(false);
 
   // Sizing Profile state
   const [sizingProfile, setSizingProfile] = useState<SizingProfile>({
-    heightCm: 172,
-    weightKg: 58,
+    heightCm: 175,
+    weightKg: 65,
     preferredFit: 'Tailored',
-    chestInches: 34,
-    waistInches: 26,
-    hipsInches: 36,
-    shoulderInches: 15.5,
-    favoriteFabric: 'Italian Virgin Wool & Mulberry Silk'
+    chestInches: 38,
+    waistInches: 30,
+    hipsInches: 38,
+    shoulderInches: 17,
+    favoriteFabric: 'Fine Egyptian Cotton & Mulberry Silk'
   });
   const [isSavedSizingToast, setIsSavedSizingToast] = useState(false);
 
@@ -203,6 +168,89 @@ export function AccountView({
   const [notifEmail, setNotifEmail] = useState(true);
   const [notifSms, setNotifSms] = useState(true);
 
+  // Sync and isolate user profile data per authenticated UID/email
+  useEffect(() => {
+    if (!user) {
+      setAddresses([]);
+      setPaymentMethods([]);
+      setProfilePhone('');
+      return;
+    }
+
+    const userKey = user.uid || user.email;
+    const localKey = `aora_user_profile_${userKey}`;
+    const savedLocal = localStorage.getItem(localKey);
+    
+    if (savedLocal) {
+      try {
+        const parsed = JSON.parse(savedLocal);
+        if (parsed.addresses) setAddresses(parsed.addresses);
+        if (parsed.paymentMethods) setPaymentMethods(parsed.paymentMethods);
+        if (parsed.sizingProfile) setSizingProfile(parsed.sizingProfile);
+        if (parsed.profilePhone) setProfilePhone(parsed.profilePhone);
+      } catch (e) {
+        console.error("Error parsing local user profile:", e);
+      }
+    }
+
+    // Immediately register/sync user profile document in Cloud Firestore "users" collection
+    if (user.uid) {
+      saveUserProfileToFirestore(user.uid, {
+        name: user.name,
+        email: user.email,
+        addresses,
+        paymentMethods,
+        sizingProfile,
+        profilePhone
+      }).catch(console.error);
+
+      const unsub = subscribeUserProfile(user.uid, (remoteProfile) => {
+        if (remoteProfile) {
+          if (remoteProfile.addresses) setAddresses(remoteProfile.addresses);
+          if (remoteProfile.paymentMethods) setPaymentMethods(remoteProfile.paymentMethods);
+          if (remoteProfile.sizingProfile) setSizingProfile(remoteProfile.sizingProfile);
+          if (remoteProfile.phone) setProfilePhone(remoteProfile.phone);
+        }
+      });
+      return () => unsub();
+    }
+  }, [user?.uid, user?.email]);
+
+  // Save changes to user profile whenever state updates for logged in user
+  const persistUserProfile = (
+    updatedAddresses: ShippingAddress[],
+    updatedPayments: PaymentMethod[],
+    updatedSizing: SizingProfile,
+    updatedPhone: string
+  ) => {
+    if (!user) return;
+    const userKey = user.uid || user.email;
+    const localKey = `aora_user_profile_${userKey}`;
+    const profilePayload = {
+      name: user.name,
+      email: user.email,
+      addresses: updatedAddresses,
+      paymentMethods: updatedPayments,
+      sizingProfile: updatedSizing,
+      profilePhone: updatedPhone
+    };
+    localStorage.setItem(localKey, JSON.stringify(profilePayload));
+    if (user.uid) {
+      saveUserProfileToFirestore(user.uid, profilePayload).catch(console.error);
+    }
+  };
+
+
+
+  // Handle Sign Out safely across Firebase Auth and local app state
+  const handlePerformLogout = async () => {
+    try {
+      await logoutUser();
+    } catch (err) {
+      console.error("Firebase SignOut error:", err);
+    }
+    onLogout();
+  };
 
   // INR Formatter
   const formatINR = (value: number) => {
@@ -225,7 +273,7 @@ export function AccountView({
       const fbUser = await signInUser(email, password);
       let computedName = fbUser.displayName || email.split('@')[0];
       computedName = computedName.charAt(0).toUpperCase() + computedName.slice(1);
-      onLogin(fbUser.email || email, computedName);
+      onLogin(fbUser.email || email, computedName, fbUser.uid);
     } catch (err: any) {
       console.error("Firebase Auth Error:", err);
       let msg = "Invalid email or password. Please try again.";
@@ -258,7 +306,7 @@ export function AccountView({
 
     try {
       const fbUser = await signUpUser(email, password, `${firstName} ${lastName}`.trim());
-      onLogin(fbUser.email || email, firstName);
+      onLogin(fbUser.email || email, firstName, fbUser.uid);
     } catch (err: any) {
       console.error("Firebase SignUp Error:", err);
       let msg = "Failed to create account.";
@@ -280,7 +328,7 @@ export function AccountView({
     try {
       const fbUser = await signInWithGoogle();
       const name = fbUser.displayName || fbUser.email?.split('@')[0] || 'Member';
-      onLogin(fbUser.email || '', name);
+      onLogin(fbUser.email || '', name, fbUser.uid);
     } catch (err: any) {
       console.error("Google Auth Error details:", err);
       if (err.code === 'auth/popup-closed-by-user') {
@@ -317,10 +365,12 @@ export function AccountView({
 
   // Address Actions
   const handleSetDefaultAddress = (id: string) => {
-    setAddresses(addresses.map(a => ({
+    const updated = addresses.map(a => ({
       ...a,
       isDefault: a.id === id
-    })));
+    }));
+    setAddresses(updated);
+    persistUserProfile(updated, paymentMethods, sizingProfile, profilePhone);
   };
 
   const handleDeleteAddress = (id: string) => {
@@ -328,21 +378,33 @@ export function AccountView({
       alert("Cannot delete default address. Please assign a new default address first.");
       return;
     }
-    setAddresses(addresses.filter(a => a.id !== id));
+    const updated = addresses.filter(a => a.id !== id);
+    setAddresses(updated);
+    persistUserProfile(updated, paymentMethods, sizingProfile, profilePhone);
   };
 
   const handleAddAddress = (e: React.FormEvent) => {
     e.preventDefault();
-    const newId = (addresses.length + 1).toString();
+    const newId = Date.now().toString();
     const addressObj: ShippingAddress = {
       id: newId,
-      ...newAddr,
+      label: newAddr.label || 'Primary Residence',
+      recipient: newAddr.recipient || user?.name || '',
+      street: newAddr.street,
+      city: newAddr.city,
+      state: newAddr.state,
+      zip: newAddr.zip,
+      country: newAddr.country || 'India',
+      phone: newAddr.phone || '',
       isDefault: addresses.length === 0
     };
-    setAddresses([...addresses, addressObj]);
-    setNewAddr({ label: '', recipient: '', street: '', city: '', state: '', zip: '', country: 'India', phone: '' });
+    const updated = [...addresses, addressObj];
+    setAddresses(updated);
+    persistUserProfile(updated, paymentMethods, sizingProfile, profilePhone);
+    setNewAddr({ label: 'Primary Residence', recipient: user?.name || '', street: '', city: '', state: '', zip: '', country: 'India', phone: '' });
     setShowAddressForm(false);
   };
+
 
   // Status simulation handler
   const handleSimulateStatusChange = (orderId: string, targetStatus: OrderStatus) => {
@@ -831,7 +893,7 @@ export function AccountView({
                         e.preventDefault();
                         setErrors(null);
                         if (
-                          adminEmailInput.trim().toLowerCase() === 'parthbhende11@gmail.com' &&
+                          (adminEmailInput.trim().toLowerCase() === 'admin@aora.com' || adminEmailInput.trim().toLowerCase() === 'parthbhende11@gmail.com') &&
                           adminPasswordInput === 'pass'
                         ) {
                           if (onAdminLogin) onAdminLogin();
@@ -868,7 +930,7 @@ export function AccountView({
                           required
                           value={adminEmailInput}
                           onChange={(e) => setAdminEmailInput(e.target.value)}
-                          placeholder="parthbhende11@gmail.com"
+                          placeholder="admin@aora.com"
                           className="w-full bg-transparent border-b border-neutral-300 focus:border-neutral-900 py-2 text-xs text-neutral-900 focus:outline-none transition-colors tracking-wide font-mono"
                         />
                       </div>
@@ -926,18 +988,26 @@ export function AccountView({
             <div className="lg:col-span-3 space-y-6 text-left sticky top-24">
               
               <div className="p-5 bg-[#FAF9F6] border border-neutral-200/80 space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-neutral-950 text-white flex items-center justify-center font-bold text-sm font-mono">
-                    {user.name.charAt(0)}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-full bg-neutral-950 text-white flex items-center justify-center font-bold text-sm font-mono flex-shrink-0 uppercase">
+                      {user.name.charAt(0)}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-sans font-bold text-sm text-neutral-950 leading-tight truncate">
+                        {user.name}
+                      </h3>
+                      <p className="text-[11px] font-sans text-neutral-500 truncate">
+                        {user.email}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-sans font-bold text-sm text-neutral-950 leading-tight">
-                      {user.name}
-                    </h3>
-                    <p className="text-[11px] font-sans text-neutral-450 truncate max-w-[160px]">
-                      {user.email}
-                    </p>
-                  </div>
+                  <button
+                    onClick={handlePerformLogout}
+                    className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-500 hover:text-neutral-950 underline transition cursor-pointer flex-shrink-0"
+                  >
+                    Sign Out
+                  </button>
                 </div>
               </div>
 
@@ -1074,7 +1144,7 @@ export function AccountView({
                             Track Orders ({localOrders.length})
                           </button>
                           <button 
-                            onClick={onLogout}
+                            onClick={handlePerformLogout}
                             className="px-4 py-2 border border-neutral-300 hover:border-black text-neutral-800 font-semibold tracking-wider uppercase transition cursor-pointer text-[11px]"
                           >
                             Sign Out
@@ -1176,7 +1246,7 @@ export function AccountView({
                               <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                             </div>
                             <button 
-                              onClick={onLogout}
+                              onClick={handlePerformLogout}
                               className="px-4 py-2 border border-neutral-300 hover:border-black text-neutral-800 font-semibold tracking-wider uppercase transition cursor-pointer text-[11px]"
                             >
                               Sign Out
@@ -1405,7 +1475,7 @@ export function AccountView({
                             Track Orders ({localOrders.length})
                           </button>
                           <button 
-                            onClick={onLogout}
+                            onClick={handlePerformLogout}
                             className="px-4 py-2 border border-neutral-300 hover:border-black text-neutral-800 font-semibold tracking-wider uppercase transition cursor-pointer text-[11px]"
                           >
                             Sign Out
@@ -1601,7 +1671,7 @@ export function AccountView({
                             Track Orders ({localOrders.length})
                           </button>
                           <button 
-                            onClick={onLogout}
+                            onClick={handlePerformLogout}
                             className="px-4 py-2 border border-neutral-300 hover:border-black text-neutral-800 font-semibold tracking-wider uppercase transition cursor-pointer text-[11px]"
                           >
                             Sign Out
@@ -1695,7 +1765,7 @@ export function AccountView({
                             Track Orders ({localOrders.length})
                           </button>
                           <button 
-                            onClick={onLogout}
+                            onClick={handlePerformLogout}
                             className="px-4 py-2 border border-neutral-300 hover:border-black text-neutral-800 font-semibold tracking-wider uppercase transition cursor-pointer text-[11px]"
                           >
                             Sign Out
@@ -1804,7 +1874,7 @@ export function AccountView({
                             Track Orders ({localOrders.length})
                           </button>
                           <button 
-                            onClick={onLogout}
+                            onClick={handlePerformLogout}
                             className="px-4 py-2 border border-neutral-300 hover:border-black text-neutral-800 font-semibold tracking-wider uppercase transition cursor-pointer text-[11px]"
                           >
                             Sign Out

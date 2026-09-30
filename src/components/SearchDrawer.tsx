@@ -9,24 +9,26 @@ import { X, Search, Sparkles, Sliders, ChevronRight } from 'lucide-react';
 import { Product, PRODUCTS } from '../data';
 
 interface SearchDrawerProps {
+  products?: Product[];
   isOpen: boolean;
   onClose: () => void;
   onSelectProduct: (product: Product) => void;
 }
 
-export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerProps) {
+export function SearchDrawer({ products, isOpen, onClose, onSelectProduct }: SearchDrawerProps) {
   const [query, setQuery] = useState('');
   
   // Dynamic search filtering
   const results = useMemo(() => {
     if (!query.trim()) return [];
     const normalized = query.toLowerCase();
-    return PRODUCTS.filter(p => 
+    const list = products || PRODUCTS;
+    return list.filter(p => 
       p.name.toLowerCase().includes(normalized) || 
       p.category.toLowerCase().includes(normalized) ||
       (p.description && p.description.toLowerCase().includes(normalized))
     );
-  }, [query]);
+  }, [query, products]);
 
   // Quick searches handler
   const handleQuickSearch = (term: string) => {
@@ -168,7 +170,7 @@ export function SearchDrawer({ isOpen, onClose, onSelectProduct }: SearchDrawerP
                                 <h4 className="text-[11px] font-sans font-bold uppercase tracking-wider text-neutral-800 line-clamp-1 group-hover:text-[#B58A3D] transition">
                                   {product.name}
                                 </h4>
-                                <span className="text-[10px] font-mono text-neutral-505 block">${product.price}</span>
+                                <span className="text-[10px] font-mono text-neutral-500 block">₹{new Intl.NumberFormat('en-IN').format(product.price)}</span>
                               </div>
                               <span className="text-[9px] font-sans font-semibold text-neutral-400 uppercase tracking-widest flex items-center gap-1 group-hover:text-black transition">
                                 INSPECT DESIGN <ChevronRight className="w-2.5 h-2.5" />
