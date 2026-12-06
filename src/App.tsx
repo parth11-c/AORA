@@ -348,8 +348,8 @@ export default function App() {
         "@context": "https://schema.org",
         "@type": "Store",
         "name": "AOROS Atelier",
-        "url": window.location.origin,
-        "logo": `${window.location.origin}/logo.png`,
+        "url": `${window.location.origin}${import.meta.env.BASE_URL}`,
+        "logo": `${window.location.origin}${import.meta.env.BASE_URL}logo.png`,
         "description": description,
         "address": {
           "@type": "PostalAddress",
@@ -799,7 +799,7 @@ export default function App() {
             referrerPolicy="no-referrer"
           >
             {/* Local luxury fashion video loop */}
-            <source src="/HeroVid.mp4" type="video/mp4" />
+            <source src={`${import.meta.env.BASE_URL}HeroVid.mp4`} type="video/mp4" />
           </video>
           {/* Subtle overlay gradients for high-end cinematic atmosphere */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/35" />

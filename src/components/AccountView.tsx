@@ -534,7 +534,7 @@ export function AccountView({
             <div className="hidden lg:block lg:w-1/2 relative bg-neutral-950 overflow-hidden min-h-[680px]">
               <div className="absolute inset-0 overflow-hidden">
                 <img 
-                  src="/men_thrift_fullbleed_signin.png" 
+                  src={`${import.meta.env.BASE_URL}men_thrift_fullbleed_signin.png`} 
                   alt="Men Thrift Clothing Editorial Portrait" 
                   className="w-full h-full object-cover object-center scale-110 brightness-[0.95] contrast-[1.02] saturate-[1.02]"
                 />
