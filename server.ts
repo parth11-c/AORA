@@ -4,6 +4,7 @@
  */
 
 import express from "express";
+import net from "net";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
@@ -14,6 +15,7 @@ dotenv.config();
 
 // Initialize Express
 const app = express();
+const hasExplicitPort = Boolean(process.env.PORT);
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
 // Middleware
@@ -87,10 +89,51 @@ app.post("/api/get-fit-advice", async (req, res) => {
   }
 });
 
+/** Find the first free TCP port starting at `startPort` to avoid HMR port collisions. */
+function findAvailablePort(startPort: number, maxAttempts = 20): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const attempt = (port: number, remaining: number) => {
+      const probe = net.createServer();
+      probe.unref();
+      probe.once("error", (err: NodeJS.ErrnoException) => {
+        if (err.code === "EADDRINUSE" && remaining > 0) {
+          attempt(port + 1, remaining - 1);
+        } else {
+          reject(err);
+        }
+      });
+      probe.listen(port, () => {
+        probe.close(() => resolve(port));
+      });
+    };
+    attempt(startPort, maxAttempts);
+  });
+}
+
+/** Bind the Express HTTP server, falling back to subsequent ports when `PORT` is unset. */
+function listenWithFallback(port: number, maxAttempts = 20) {
+  const server = app.listen(port, "0.0.0.0", () => {
+    console.log(`BHƎИDƎ Server running successfully on http://localhost:${port}`);
+  });
+
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE" && !hasExplicitPort && maxAttempts > 0) {
+      const nextPort = port + 1;
+      console.warn(`Port ${port} is in use; trying port ${nextPort}...`);
+      listenWithFallback(nextPort, maxAttempts - 1);
+      return;
+    }
+    throw err;
+  });
+}
+
 // Setup Vite Development Server or Static Build Server
 async function setupVite() {
   if (process.env.NODE_ENV !== "production") {
     console.log("Setting up Vite middleware for development mode...");
+    if (!process.env.HMR_PORT && process.env.DISABLE_HMR !== "true") {
+      process.env.HMR_PORT = String(await findAvailablePort(24679));
+    }
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
@@ -105,9 +148,7 @@ async function setupVite() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`BHƎИDƎ Server running successfully on port ${PORT}`);
-  });
+  listenWithFallback(PORT);
 }
 
 setupVite();
