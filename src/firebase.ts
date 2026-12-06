@@ -23,4 +23,6 @@ export const db = getFirestore(app);
 export const storage = getStorage(app);
 
 // Analytics (safely initialized if supported in browser environment)
-export const analyticsPromise = isSupported().then((supported) => supported ? getAnalytics(app) : null);
+export const analyticsPromise = isSupported()
+  .then((supported) => (supported ? getAnalytics(app) : null))
+  .catch(() => null);
